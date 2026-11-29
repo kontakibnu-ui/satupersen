@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
+import { PLAN_LIMITS } from "@/config/plans";
 import { formatDayLabel, isValidTimeZone, todayKey } from "@/lib/dates";
+import { loadActiveGoals } from "@/lib/goals/data";
 import { FREE_HABIT_LIMIT, loadActiveHabits } from "@/lib/habits";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { GoalList } from "./goal-list";
 import { HabitManager } from "./habit-manager";
 
 export const metadata: Metadata = {
-  title: "Kebiasaan · Satu Persen",
+  title: "Tujuan & Kebiasaan · Satu Persen",
 };
 
 /**
- * HABIT-1 and HABIT-2: the habits for today, with the streaks. The checklist is
- * the focus of this screen (DESIGN.md §2). Reading uses the user's session, so
- * row level security keeps every other user's habits out.
+ * HABIT-1 and HABIT-2: the habits for today, with the streaks, and above them
+ * the user's goals (GOAL-1, DESIGN.md §17.1). The checklist stays the focus of
+ * this screen (DESIGN.md §2); the menu keeps the label "Kebiasaan". Reading uses
+ * the user's session, so row level security keeps every other user's rows out.
  */
 export default async function HabitsPage() {
   const supabase = await createSupabaseServerClient();
@@ -35,21 +39,27 @@ export default async function HabitsPage() {
 
   const timeZone =
     profile?.timezone && isValidTimeZone(profile.timezone) ? profile.timezone : "Asia/Jakarta";
+  const plan = profile?.plan === "premium" ? "premium" : "free";
   const date = todayKey(timeZone);
-  const habits = await loadActiveHabits(supabase, userId, date);
+  const [habits, goals] = await Promise.all([
+    loadActiveHabits(supabase, userId, date),
+    loadActiveGoals(supabase, userId, timeZone, date),
+  ]);
 
   // A new key hands the manager fresh habits after one is added, renamed, or archived.
   const habitsKey = habits.map((habit) => `${habit.id}:${habit.name}:${habit.identity ?? ""}`).join("|");
 
   return (
     <main className="py-6 md:py-10">
-      <PageHeader eyebrow={formatDayLabel(date)} title="Kebiasaan" description="Kecil, tapi setiap hari. Bolos sehari tidak memutus streak." />
+      <PageHeader eyebrow={formatDayLabel(date)} title="Tujuan & Kebiasaan" description="Tujuan besar, langkah kecil tiap hari." />
+
+      <GoalList goals={goals} limit={PLAN_LIMITS[plan].activeGoals} plan={plan} />
 
       <HabitManager
         key={habitsKey}
         date={date}
         habits={habits}
-        atFreeLimit={profile?.plan !== "premium" && habits.length >= FREE_HABIT_LIMIT}
+        atFreeLimit={plan !== "premium" && habits.length >= FREE_HABIT_LIMIT}
       />
     </main>
   );

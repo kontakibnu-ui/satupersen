@@ -18,7 +18,7 @@ describe("computeDailyScore", () => {
   it("uses the published weights when every dimension has data", () => {
     // habits 1/2 = 50; productivity 7 * 10 = 70; mood (4 + 3) / 2 = 3.5 -> 62.5;
     // finance 45.000 of a 100.000 daily budget -> 100.
-    // 50*0.30 + 70*0.30 + 62.5*0.25 + 100*0.15 = 66.625 -> 67
+    // 50*0.30 + 70*0.45 + 62.5*0.10 + 100*0.15 = 67.75 -> 68
     const result = computeDailyScore({
       ...baseInput,
       activeHabitCount: 2,
@@ -30,7 +30,7 @@ describe("computeDailyScore", () => {
       monthlyBudget: 3_000_000,
     });
 
-    expect(result.score).toBe(67);
+    expect(result.score).toBe(68);
     expect(result.dimensions).toEqual([
       { name: "habits", weight: DIMENSION_WEIGHTS.habits, value: 50 },
       { name: "productivity", weight: DIMENSION_WEIGHTS.productivity, value: 70 },
@@ -40,8 +40,8 @@ describe("computeDailyScore", () => {
   });
 
   it("drops missing dimensions and shares their weight out again", () => {
-    // No budget, so the remaining weights are 0.30 + 0.30 + 0.25 = 0.85.
-    // (50*0.30 + 70*0.30 + 62.5*0.25) / 0.85 = 51.625 / 0.85 = 60.73... -> 61
+    // No budget, so the remaining weights are 0.30 + 0.45 + 0.10 = 0.85.
+    // (50*0.30 + 70*0.45 + 62.5*0.10) / 0.85 = 52.75 / 0.85 = 62.05... -> 62
     const result = computeDailyScore({
       ...baseInput,
       activeHabitCount: 2,
@@ -51,7 +51,7 @@ describe("computeDailyScore", () => {
       energy: 3,
     });
 
-    expect(result.score).toBe(61);
+    expect(result.score).toBe(62);
     expect(result.dimensions.map((dimension) => dimension.name)).toEqual([
       "habits",
       "productivity",
@@ -61,6 +61,23 @@ describe("computeDailyScore", () => {
     const weightTotal = result.dimensions.reduce((total, dimension) => total + dimension.weight, 0);
     expect(weightTotal).toBeCloseTo(1, 10);
     expect(result.dimensions[0].weight).toBeCloseTo(0.3 / 0.85, 10);
+  });
+
+  it("moves the day by about one point per step of energy, not three", () => {
+    const day = {
+      ...baseInput,
+      activeHabitCount: 2,
+      completedHabitCount: 1,
+      aiDimensionScore: 7,
+      mood: 4,
+      spentToday: 45_000,
+      monthlyBudget: 3_000_000,
+    };
+
+    const rested = computeDailyScore({ ...day, energy: 4 }).score ?? 0;
+    const tired = computeDailyScore({ ...day, energy: 3 }).score ?? 0;
+
+    expect(rested - tired).toBeLessThanOrEqual(2);
   });
 
   it("scores a single dimension at full weight", () => {

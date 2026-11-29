@@ -8,10 +8,13 @@ import {
   summarizeDay,
   type TokenUsage,
 } from "@/lib/ai/openrouter";
+import type { PromptGoal } from "@/lib/ai/prompts";
 import { computeDailyScore, dailyDeltaPoints } from "@/lib/ai/scoring";
 import { recordUsage, tokensUsedThisMonth } from "@/lib/ai/usage";
 import { endOfMonthKey, startOfMonthKey } from "@/lib/dates";
 import { monthTotals, spentOnDay } from "@/lib/expenses";
+import { loadDayGoals, loadGoalsForAnalysis, type TodayGoal } from "@/lib/goals/data";
+import { type CheckedGoalDay, checkGoalReadings, type GoalRef, goalRefs, isStepDone } from "@/lib/goals/progress";
 import { loadEffectiveBudget, loadMoneyRows } from "@/lib/money";
 import { comparedToLabel } from "@/lib/score-delta";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -50,6 +53,8 @@ export type SummaryOutcome =
       /** That day as it reads after "dibanding": "kemarin", "hari Kamis", "12 Oktober". */
       comparedTo: string | null;
       scoreReason: string;
+      /** The goals this day moved, with what can be marked (GOAL-6). */
+      goals: TodayGoal[];
     }
   | { kind: "crisis" }
   /** `status` is the HTTP status the web route answers with. The message is safe to show. */
@@ -175,6 +180,16 @@ export async function summarizeUserDay(input: {
     return fail(500, "Pengeluaranmu belum bisa dibaca. Coba lagi sebentar lagi.");
   }
 
+  // GOAL-5: the open goals go to the model under short codes. An unreadable
+  // list costs only the goal part of the analysis, never the analysis itself.
+  let refs: GoalRef[] = [];
+
+  try {
+    refs = goalRefs(await loadGoalsForAnalysis(supabase, userId));
+  } catch {
+    console.error("reading goals for the analysis failed", { userId, date });
+  }
+
   // PRD.md §8 soft cap: past the month's tokens a second analysis of the same
   // day waits for next month, while the first analysis of each day still runs
   // (AI-4). An unreadable total lets the request through: the cap is soft.
@@ -204,6 +219,7 @@ export async function summarizeUserDay(input: {
           habitsDone: completedHabitCount,
           habitsTotal: activeHabitIds.length,
         },
+        goals: refs.map(toPromptGoal),
       },
       (usage) => usages.push(usage),
     );
@@ -318,6 +334,20 @@ export async function summarizeUserDay(input: {
     return fail(500, "Skor belum bisa dihitung dari catatan hari ini. Coba tambah sedikit cerita.");
   }
 
+  // GOAL-5: only what the code accepts is stored, and nothing moves a step until
+  // the user marks it. A failure here leaves the analysis as it is.
+  let goals: TodayGoal[] = [];
+
+  if (refs.length > 0) {
+    const stored = await storeGoalDays(userId, date, checkGoalReadings(summary.goals, refs));
+
+    try {
+      goals = stored ? await loadDayGoals(supabase, userId, date) : [];
+    } catch {
+      console.error("reading the day's goals failed", { userId, date });
+    }
+  }
+
   return {
     kind: "summary",
     summary: summary.summary,
@@ -328,7 +358,47 @@ export async function summarizeUserDay(input: {
     delta,
     comparedTo: delta === null || previous === null ? null : comparedToLabel(date, previous.date),
     scoreReason: summary.score_reason,
+    goals,
   };
+}
+
+/** A goal as the daily prompt lists it; shared with `npm run eval:daily`. */
+export function toPromptGoal(ref: GoalRef): PromptGoal {
+  return {
+    code: ref.code,
+    title: ref.goal.title,
+    steps: ref.steps.map(({ code, step }) => ({
+      code,
+      title: step.title,
+      targetCount: step.targetCount,
+      currentCount: step.currentCount,
+      done: isStepDone(step),
+    })),
+  };
+}
+
+/**
+ * Writes the goals one analysis saw move, with the service role (GOAL-5). An
+ * empty list still goes through, so a new analysis of the day clears what the
+ * last one stored, except progress the user already marked.
+ */
+async function storeGoalDays(userId: string, date: string, days: CheckedGoalDay[]): Promise<boolean> {
+  const { error } = await createSupabaseAdminClient().rpc("store_goal_days", {
+    p_user: userId,
+    p_date: date,
+    p_days: days.map((day) => ({
+      goal_id: day.goalId,
+      evidence: day.evidence,
+      suggestions: day.suggestions.map((suggestion) => ({ step_id: suggestion.stepId, to_count: suggestion.toCount })),
+    })),
+  });
+
+  if (error) {
+    console.error("storing the day's goals failed", { userId, date });
+    return false;
+  }
+
+  return true;
 }
 
 export type PreviousScore = { date: string; score: number };

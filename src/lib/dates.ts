@@ -114,6 +114,11 @@ export function formatDayLabel(key: DateKey): string {
   });
 }
 
+/** "12 Oktober" for a date key, as Tujuan writes when a goal started or was reached. */
+export function formatDayMonth(key: DateKey): string {
+  return formatInTimeZone(parseDateKey(key), "UTC", "d MMMM", { locale: indonesianLocale });
+}
+
 /**
  * The pieces of a day for the calendar page at the top of Hari Ini:
  * { day: "29", weekday: "Kamis", monthYear: "Oktober 2026" }.

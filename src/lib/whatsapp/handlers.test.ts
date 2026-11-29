@@ -73,6 +73,7 @@ function fakeDeps(overrides: Partial<WhatsAppDeps> = {}): WhatsAppDeps & { sent:
       delta: null,
       comparedTo: null,
       scoreReason: "Laporan selesai dan olahraga tetap jalan.",
+      goals: [],
     }),
     appUrl: "https://contoh.test/",
     ...overrides,
@@ -423,6 +424,7 @@ describe.skipIf(!stackIsUp)("pesan WhatsApp dengan database sungguhan", () => {
           delta: 2,
           comparedTo: "kemarin",
           scoreReason: "Laporan selesai dan olahraga tetap jalan.",
+          goals: [],
         };
       },
     });

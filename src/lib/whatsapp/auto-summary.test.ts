@@ -59,6 +59,7 @@ function deps(overrides: Partial<AutoSummaryDeps> = {}) {
         delta: null,
         comparedTo: null,
         scoreReason: "Alasan skor.",
+        goals: [],
       };
     },
     send: async (to, body) => {

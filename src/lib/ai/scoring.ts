@@ -4,11 +4,18 @@
  * between 0 and 10, and this module turns every dimension into 0 to 100.
  */
 
-/** Provisional weights. PRD.md §11 keeps the final weights open. */
+/**
+ * Provisional weights. PRD.md §11 keeps the final weights open. User decisions
+ * of 2026-11-28: mood and energy went from 0.25 to 0.1, because how someone
+ * feels is not something they should have to improve; productivity became the
+ * largest share, because the entry shows what was actually done. Productivity
+ * went up only after the model's score was given fixed anchors and checked with
+ * `npm run eval:daily`: repeated runs stay within one step.
+ */
 export const DIMENSION_WEIGHTS = {
   habits: 0.3,
-  productivity: 0.3,
-  mood: 0.25,
+  productivity: 0.45,
+  mood: 0.1,
   finance: 0.15,
 } as const;
 

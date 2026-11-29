@@ -73,7 +73,7 @@ src/app/(auth)/login
 src/app/auth/callback      URL asli /auth/callback (penukar kode masuk), bukan grup (auth)
 src/app/onboarding         di luar (app) karena layar persetujuan tanpa navigasi
 src/app/read/[id]          pembaca Ruang baca (PRD READ), di luar (app) karena tanpa navigasi dan memakai CSP nonce sendiri
-src/app/(app)/today, history, habits, learn, expenses, dashboard, reports, settings
+src/app/(app)/today, history, habits (termasuk habits/goals untuk Tujuan), learn, expenses, dashboard, reports, settings
 src/app/api/ai/summarize
 src/app/api/whatsapp/webhook
 src/app/api/cron/tick
@@ -82,6 +82,7 @@ src/lib/ai/        openrouter.ts, prompts.ts, schemas.ts, scoring.ts
 src/lib/whatsapp/  client.ts, handlers.ts, signature.ts
 src/lib/supabase/  server.ts, client.ts, admin.ts
 src/lib/study/             Belajar: jadwal review dan kuota (fungsi murni, dites), aturan input
+src/lib/goals/             Tujuan: persen dari langkah dan pemeriksaan usulan AI (fungsi murni, dites), aturan isian, pembaca data
 src/lib/rate-limit.ts      rate limit per user lewat tabel rate_limits (PRD RATE-1)
 src/lib/dates.ts
 src/lib/entries.ts         aturan entri yang dipakai klien dan server (mis. batas karakter)

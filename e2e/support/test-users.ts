@@ -465,3 +465,59 @@ export async function seedStudyCheck(
 ): Promise<void> {
   await rest("study_checks", "POST", { user_id: user.id, material_id: materialId, date, kind });
 }
+
+/** A goal with its steps, made through the same database function the server uses (GOAL-2). */
+export async function seedGoal(
+  user: TestUser,
+  title: string,
+  steps: { title: string; targetCount?: number | null }[],
+  why: string | null = null,
+): Promise<{ goalId: string; stepIds: string[] }> {
+  const response = await fetch(`${url}/rest/v1/rpc/save_goal`, {
+    method: "POST",
+    headers: serviceHeaders(),
+    body: JSON.stringify({
+      p_user: user.id,
+      p_goal: null,
+      p_title: title,
+      p_why: why,
+      p_target_month: null,
+      p_steps: steps.map((step) => ({ id: null, title: step.title, target_count: step.targetCount ?? null })),
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Seeding a goal failed with ${response.status}`);
+  }
+
+  const goalId = (await response.json()) as string;
+  const rows = await readRows<{ id: string }>("goal_steps", `select=id&goal_id=eq.${goalId}&order=position`);
+
+  return { goalId, stepIds: rows.map((row) => row.id) };
+}
+
+/** Sets where a step stands, as the server would after a change by hand. */
+export async function setGoalStep(stepId: string, fields: { current_count?: number; done_at?: string | null }): Promise<void> {
+  await rest(`goal_steps?id=eq.${stepId}`, "PATCH", fields);
+}
+
+/** One day the analysis saw a goal move, stored the way the analysis stores it (GOAL-5). */
+export async function seedGoalDay(
+  user: TestUser,
+  goalId: string,
+  date: string,
+  evidence: string,
+  suggestions: { stepId: string; toCount: number }[] = [],
+): Promise<void> {
+  await rest("rpc/store_goal_days", "POST", {
+    p_user: user.id,
+    p_date: date,
+    p_days: [
+      {
+        goal_id: goalId,
+        evidence,
+        suggestions: suggestions.map((item) => ({ step_id: item.stepId, to_count: item.toCount })),
+      },
+    ],
+  });
+}

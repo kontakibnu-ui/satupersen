@@ -1,6 +1,7 @@
 import {
   buildChatUserPrompt,
   buildDailySummaryUserPrompt,
+  buildGoalStepsUserPrompt,
   buildMoneyAnalysisUserPrompt,
   buildReceiptUserPrompt,
   buildReportUserPrompt,
@@ -8,6 +9,7 @@ import {
   buildStudyExplanationUserPrompt,
   buildStudyReviewUserPrompt,
   DAILY_SUMMARY_SYSTEM_PROMPT,
+  GOAL_STEPS_SYSTEM_PROMPT,
   MONEY_ANALYSIS_SYSTEM_PROMPT,
   RECEIPT_SYSTEM_PROMPT,
   REPORT_BRIEF_SYSTEM_PROMPT,
@@ -30,6 +32,7 @@ import {
   parseDailySummary,
   parseExplanationCheck,
   parseFullReport,
+  parseGoalStepsDraft,
   parseMoneyAnalysis,
   parseReceiptReading,
   parseReviewFeedback,
@@ -40,6 +43,7 @@ import {
   type DailySummary,
   type ExplanationFeedback,
   type FullReportText,
+  type GoalStepDraft,
   type MoneyAnalysis,
   type ReceiptReading,
   type StatementReading,
@@ -153,10 +157,17 @@ function describeProviderError(payload: ChatCompletionResponse, rawBody: string)
   return shorten(rawBody);
 }
 
+/**
+ * `withoutReasoning` turns off the thinking stage of a hybrid model. Reading a
+ * statement or a screenshot only copies rows into JSON; with thinking on, the
+ * DeepSeek model spent 11k to 22k tokens thinking per statement part and took
+ * 59 to 91 s, past the 30 s timeout, so whole parts came back empty.
+ */
 async function requestCompletion(
   model: string,
   messages: ChatMessage[],
   onUsage?: UsageSink,
+  options: { withoutReasoning?: boolean } = {},
 ): Promise<string> {
   const apiKey = getApiKey();
 
@@ -177,6 +188,7 @@ async function requestCompletion(
         provider: { data_collection: "deny" },
         // Token counts and the USD cost come back in `usage`, for the meter.
         usage: { include: true },
+        ...(options.withoutReasoning ? { reasoning: { enabled: false } } : {}),
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -443,7 +455,7 @@ export async function readReceipt(
   let lastOutputError: Error | null = null;
 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
-    const content = await requestCompletion(model, messages, onUsage);
+    const content = await requestCompletion(model, messages, onUsage, { withoutReasoning: true });
 
     try {
       return { reading: parseReceiptReading(content), model };
@@ -454,6 +466,41 @@ export async function readReceipt(
 
   throw new AiOutputError(
     `The model did not return a usable receipt reading after ${ATTEMPTS} attempts: ${
+      lastOutputError?.message ?? "unknown reason"
+    }`,
+  );
+}
+
+/**
+ * Drafts the steps of a goal from its title and reason (PRD.md GOAL-3), with
+ * the model of the daily analysis and its thinking stage off: the answer is a
+ * short list, and thinking only adds time. Unusable output is retried once,
+ * then raised, so the form is never filled with something made up (AI-2).
+ */
+export async function draftGoalSteps(
+  input: { title: string; why: string | null },
+  onUsage?: UsageSink,
+): Promise<{ steps: GoalStepDraft[]; model: string }> {
+  const model = getModelFor("daily");
+  const messages: ChatMessage[] = [
+    { role: "system", content: GOAL_STEPS_SYSTEM_PROMPT },
+    { role: "user", content: buildGoalStepsUserPrompt(input) },
+  ];
+
+  let lastOutputError: Error | null = null;
+
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    const content = await requestCompletion(model, messages, onUsage, { withoutReasoning: true });
+
+    try {
+      return { steps: parseGoalStepsDraft(content), model };
+    } catch (error) {
+      lastOutputError = error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  throw new AiOutputError(
+    `The model did not return usable goal steps after ${ATTEMPTS} attempts: ${
       lastOutputError?.message ?? "unknown reason"
     }`,
   );
@@ -486,7 +533,7 @@ export async function readStatementPart(
   let lastOutputError: Error | null = null;
 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
-    const content = await requestCompletion(model, messages, onUsage);
+    const content = await requestCompletion(model, messages, onUsage, { withoutReasoning: true });
 
     try {
       return { reading: parseStatementReading(content), model };

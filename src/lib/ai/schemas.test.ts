@@ -4,6 +4,7 @@ import {
   parseDailySummary,
   parseExplanationCheck,
   parseFullReport,
+  parseGoalStepsDraft,
   parseReceiptReading,
   parseMoneyAnalysis,
   parseReviewFeedback,
@@ -53,12 +54,12 @@ const validSummary = {
 
 describe("parseDailySummary", () => {
   it("accepts a plain JSON object", () => {
-    expect(parseDailySummary(JSON.stringify(validSummary))).toEqual(validSummary);
+    expect(parseDailySummary(JSON.stringify(validSummary))).toEqual({ ...validSummary, goals: [] });
   });
 
   it("accepts JSON wrapped in a fenced code block", () => {
     const raw = `Berikut hasilnya:\n\`\`\`json\n${JSON.stringify(validSummary)}\n\`\`\`\nSemoga membantu.`;
-    expect(parseDailySummary(raw)).toEqual(validSummary);
+    expect(parseDailySummary(raw)).toEqual({ ...validSummary, goals: [] });
   });
 
   it("accepts JSON surrounded by plain prose", () => {
@@ -288,5 +289,77 @@ describe("parseMoneyAnalysis (EXP-10)", () => {
       /money analysis/,
     );
     expect(() => parseMoneyAnalysis(JSON.stringify({ ...analysis, next_month: "" }))).toThrow(/money analysis/);
+  });
+});
+
+describe("parseGoalStepsDraft (GOAL-3)", () => {
+  const step = (title: string, count: number | null) => ({ title, count });
+
+  it("keeps 3 to 7 steps and turns a count outside 2 to 999 into a checked step", () => {
+    const raw = JSON.stringify({
+      steps: [step("Kirim 20 lamaran", 20), step("Daftar kelas.", 1), step("Lari 5K", 2.5), step("Tamatkan buku", 1500)],
+    });
+
+    expect(parseGoalStepsDraft(raw)).toEqual([
+      { title: "Kirim 20 lamaran", targetCount: 20 },
+      { title: "Daftar kelas", targetCount: null },
+      { title: "Lari 5K", targetCount: null },
+      { title: "Tamatkan buku", targetCount: null },
+    ]);
+  });
+
+  it("refuses too few or too many steps, and a title past the step limit", () => {
+    expect(() => parseGoalStepsDraft(JSON.stringify({ steps: [step("a", null), step("b", null)] }))).toThrow();
+    expect(() =>
+      parseGoalStepsDraft(JSON.stringify({ steps: Array.from({ length: 8 }, (_, i) => step(`Langkah ${i}`, null)) })),
+    ).toThrow();
+    expect(() =>
+      parseGoalStepsDraft(JSON.stringify({ steps: [step("a".repeat(121), null), step("b", null), step("c", null)] })),
+    ).toThrow();
+  });
+});
+
+describe("parseDailySummary: tujuan (GOAL-5)", () => {
+  it("reads the goals the model names, and treats a missing field as none", () => {
+    const goals = [{ goal: "g1", evidence: "Dua lamaran terkirim.", steps: [{ step: "g1.2", to: 9 }] }];
+
+    expect(parseDailySummary(JSON.stringify({ ...validSummary, goals })).goals).toEqual(goals);
+    expect(parseDailySummary(JSON.stringify(validSummary)).goals).toEqual([]);
+    expect(
+      parseDailySummary(JSON.stringify({ ...validSummary, goals: [{ goal: "g1", evidence: "Lari pagi." }] })).goals,
+    ).toEqual([{ goal: "g1", evidence: "Lari pagi.", steps: [] }]);
+  });
+
+  it("refuses a goals field of the wrong shape, so the answer is retried", () => {
+    expect(() => parseDailySummary(JSON.stringify({ ...validSummary, goals: "g1" }))).toThrow();
+    expect(() =>
+      parseDailySummary(JSON.stringify({ ...validSummary, goals: [{ goal: "g1", evidence: "x", steps: [{ step: "g1.1", to: "dua" }] }] })),
+    ).toThrow();
+  });
+});
+
+describe("parseGoalStepsDraft: angka ukuran bukan hitungan (GOAL-3)", () => {
+  const draft = (steps: { title: string; count: number | null }[]) => parseGoalStepsDraft(JSON.stringify({ steps }));
+
+  it("turns a distance, a duration, a weight, or a rate into a checked step", () => {
+    expect(
+      draft([
+        { title: "Lari 5 km tanpa berhenti", count: 5 },
+        { title: "Latihan Figma 30 menit", count: 30 },
+        { title: "Lari santai 3 kali seminggu", count: 3 },
+        { title: "Turun 4 kg", count: 4 },
+        { title: "Run 10 miles", count: 10 },
+      ]).map((step) => step.targetCount),
+    ).toEqual([null, null, null, null, null]);
+  });
+
+  it("keeps a real total, also when the title has another number for a measure", () => {
+    expect(
+      draft([
+        { title: "Kirim 20 lamaran", count: 20 },
+        { title: "Ikut 5 sesi wawancara", count: 5 },
+        { title: "Lari 5 km sebanyak 12 kali", count: 12 },
+      ]).map((step) => step.targetCount),
+    ).toEqual([20, 5, 12]);
   });
 });

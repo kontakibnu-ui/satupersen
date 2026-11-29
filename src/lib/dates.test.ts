@@ -6,6 +6,7 @@ import {
   endOfWeekKey,
   formatClock,
   formatDayLabel,
+  formatDayMonth,
   formatDayParts,
   formatMonthLabel,
   formatWeekdayShort,
@@ -161,6 +162,13 @@ describe("months", () => {
   it("covers the whole month when combined", () => {
     expect(daysBetween(startOfMonthKey("2026-10-28"), endOfMonthKey("2026-10-28")) + 1).toBe(31);
     expect(daysBetween(startOfMonthKey("2028-02-10"), endOfMonthKey("2028-02-10")) + 1).toBe(29);
+  });
+});
+
+describe("formatDayMonth", () => {
+  it("menulis tanggal dan bulan tanpa hari, untuk Tujuan", () => {
+    expect(formatDayMonth("2026-10-12")).toBe("12 Oktober");
+    expect(formatDayMonth("2027-05-03")).toBe("3 Mei");
   });
 });
 

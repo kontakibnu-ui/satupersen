@@ -10,7 +10,7 @@ import { MAX_ANSWER_LENGTH, RATING_LABELS, RATINGS, type Rating } from "@/lib/st
 import { cn } from "@/lib/utils";
 import { checkReview, saveReview } from "../actions";
 import type { AiStatus } from "../learn-data";
-import { LinedTextarea } from "../lined-textarea";
+import { LinedTextarea } from "@/components/lined-textarea";
 
 export type DueQuestion = {
   id: string;

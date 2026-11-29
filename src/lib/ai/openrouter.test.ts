@@ -5,6 +5,7 @@ import {
   AiProviderError,
   checkExplanation,
   checkReviewAnswers,
+  draftGoalSteps,
   getModelFor,
   readReceipt,
   readStatementPart,
@@ -91,7 +92,7 @@ describe("summarizeDay", () => {
 
     expect(result).toEqual({
       kind: "summary",
-      summary: validSummary,
+      summary: { ...validSummary, goals: [] },
       model: "deepseek/test-model",
     });
 
@@ -103,6 +104,8 @@ describe("summarizeDay", () => {
     expect(body.temperature).toBe(0.2);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.provider).toEqual({ data_collection: "deny" });
+    // Only the readers of the Uang screen turn thinking off.
+    expect(body.reasoning).toBeUndefined();
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
@@ -295,6 +298,7 @@ describe("readReceipt (EXP-7)", () => {
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages[1].content).toContain("Warung Bu Sri");
     expect(body.messages[1].content).toContain("Today's date: 2026-11-16");
+    expect(body.reasoning).toEqual({ enabled: false });
   });
 
   it("retries an unusable answer once and meters both calls", async () => {
@@ -349,6 +353,8 @@ describe("readStatementPart (EXP-9)", () => {
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages[1].content).toContain("TRSF KE BUDI");
     expect(body.messages[1].content).toContain("This is part 1 of 2");
+    // With thinking on, a statement part took 59 to 91 s and hit the 30 s timeout.
+    expect(body.reasoning).toEqual({ enabled: false });
   });
 
   it("retries an unusable answer once, then gives up instead of guessing", async () => {
@@ -422,5 +428,50 @@ describe("writeMoneyAnalysis (EXP-10)", () => {
 
     await expect(writeMoneyAnalysis(input)).rejects.toThrow(AiConfigError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("draftGoalSteps (GOAL-3)", () => {
+  const steps = [
+    { title: "Selesaikan kursus Figma dasar", count: null },
+    { title: "Portofolio 3 studi kasus", count: 3 },
+    { title: "Kirim 20 lamaran", count: 20 },
+  ];
+  const input = { title: "Jadi UI designer di startup", why: "Biar tiap hari bikin sesuatu yang dipakai orang." };
+
+  it("sends the locked request shape with thinking off, and maps counts to steps", async () => {
+    vi.stubEnv("AI_MODEL_DAILY", "deepseek/test-model");
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    const fetchMock = stubFetch(completion(JSON.stringify({ steps })));
+
+    const result = await draftGoalSteps(input);
+
+    expect(result.steps).toEqual([
+      { title: "Selesaikan kursus Figma dasar", targetCount: null },
+      { title: "Portofolio 3 studi kasus", targetCount: 3 },
+      { title: "Kirim 20 lamaran", targetCount: 20 },
+    ]);
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+
+    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.reasoning).toEqual({ enabled: false });
+    expect(body.messages[1].content).toContain("Jadi UI designer di startup");
+    expect(body.messages[1].content).toContain("Biar tiap hari");
+  });
+
+  it("retries an answer with too few steps once, then gives up instead of guessing", async () => {
+    vi.stubEnv("AI_MODEL_DAILY", "deepseek/test-model");
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    const fetchMock = stubFetch(
+      completion(JSON.stringify({ steps: steps.slice(0, 1) })),
+      completion(JSON.stringify({ steps })),
+    );
+
+    expect((await draftGoalSteps(input)).steps).toHaveLength(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    stubFetch(completion("maaf"), completion('{"steps": []}'));
+    await expect(draftGoalSteps(input)).rejects.toThrow(AiOutputError);
   });
 });

@@ -20,9 +20,12 @@ export type Plan = "free" | "premium";
  * these numbers, so a limit changes here and nowhere else. `null` means no limit.
  *
  * The database repeats the counted limits in its triggers (habits 3 in
- * 20261029000000_habit_rules.sql; wallets 3, goals 1, recurring rules 3 in
- * 20261112000000_money.sql), so a request that skips the server actions still
- * cannot pass them. plans.test.ts checks that both sides say the same number.
+ * 20261029000000_habit_rules.sql; goals 1 and 5 in 20261129000000_goals.sql),
+ * so a request that skips the server actions still cannot pass them.
+ * plans.test.ts checks that both sides say the same number.
+ *
+ * Tujuan limits decided by the user on 2026-11-29 (PRD.md GOAL-9): free keeps 1
+ * active goal, premium 5. Archived goals take no slot.
  *
  * Free money limits decided by the user on 2026-11-12: 3 active wallets, 1
  * active savings goal, 3 recurring rules; custom categories and category
@@ -40,7 +43,8 @@ export type Plan = "free" | "premium";
 export type PlanLimits = {
   activeHabits: number | null;
   activeWallets: number | null;
-  activeGoals: number | null;
+  /** Active goals of Tujuan (GOAL-9). Capped for premium too, so the daily prompt stays short. */
+  activeGoals: number;
   recurringRules: number | null;
   customCategories: boolean;
   categoryBudgets: boolean;
@@ -94,7 +98,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
   premium: {
     activeHabits: null,
     activeWallets: null,
-    activeGoals: null,
+    activeGoals: 5,
     recurringRules: null,
     customCategories: true,
     categoryBudgets: true,

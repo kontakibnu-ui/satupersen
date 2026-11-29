@@ -17,7 +17,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const TABLES = [
   { key: "entries", table: "entries", columns: "date, content, mood, energy, updated_at", order: "date" },
-  { key: "habits", table: "habits", columns: "id, name, identity, archived_at, created_at", order: "created_at" },
+  { key: "habits", table: "habits", columns: "id, name, identity, goal_id, archived_at, created_at", order: "created_at" },
   { key: "habit_logs", table: "habit_logs", columns: "habit_id, date", order: "date" },
   { key: "expenses", table: "expenses", columns: "date, type, amount, category, note, created_at", order: "date" },
   { key: "budgets", table: "budgets", columns: "month, amount", order: "month" },
@@ -72,6 +72,21 @@ const TABLES = [
     columns: "title, format, size_bytes, status, location, progress, created_at, ready_at, opened_at",
     order: "created_at",
   },
+  // Tujuan (GOAL-11): goals with their steps and trail. Ids are kept so steps,
+  // days, and habits can be matched to their goal.
+  {
+    key: "goals",
+    table: "goals",
+    columns: "id, title, why, target_month, achieved_at, archived_at, created_at, updated_at",
+    order: "created_at",
+  },
+  {
+    key: "goal_steps",
+    table: "goal_steps",
+    columns: "id, goal_id, position, title, target_count, current_count, done_at",
+    order: "created_at",
+  },
+  { key: "goal_days", table: "goal_days", columns: "goal_id, date, evidence, suggestions", order: "date" },
 ] as const;
 
 export async function GET() {

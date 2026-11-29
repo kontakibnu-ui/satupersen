@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { dailyDeltaPoints } from "@/lib/ai/scoring";
 import { loadPreviousScore, type PreviousScore } from "@/lib/ai/summarize-day";
+import { loadDayGoals, type TodayGoal } from "@/lib/goals/data";
 import {
   addDays,
   formatDayLabel,
@@ -16,7 +17,7 @@ import { comparedToLabel } from "@/lib/score-delta";
 import { streakLength } from "@/lib/streak";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ScribbleUnderline } from "@/components/notebook";
-import { CrisisView } from "./crisis-view";
+import { CrisisView } from "@/components/crisis-view";
 import type { SummaryResult, WeekDay } from "./summary-result";
 import { TodayClient } from "./today-client";
 
@@ -245,5 +246,20 @@ async function buildInitialResult(
     delta,
     comparedTo: previous === null ? null : comparedToLabel(date, previous.date),
     scoreReason: summary.score_reason ?? "",
+    goals: await loadDayGoalsOrNone(supabase, userId, date),
   };
+}
+
+/** The goals today moved (GOAL-6). Unreadable, the analysis still shows, without them. */
+async function loadDayGoalsOrNone(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  userId: string,
+  date: string,
+): Promise<TodayGoal[]> {
+  try {
+    return await loadDayGoals(supabase, userId, date);
+  } catch {
+    console.error("reading today's goals failed", { userId, date });
+    return [];
+  }
 }

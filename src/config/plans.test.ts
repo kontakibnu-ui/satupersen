@@ -18,9 +18,16 @@ describe("PLAN_LIMITS (PRD §8)", () => {
     expect(PLAN_LIMITS.premium).toMatchObject({
       activeHabits: null,
       activeWallets: null,
-      activeGoals: null,
       recurringRules: null,
     });
+  });
+
+  it("Tujuan: free 1, premium 5 tujuan aktif, dan trigger memakai angka yang sama (GOAL-9)", () => {
+    expect(PLAN_LIMITS.free.activeGoals).toBe(1);
+    expect(PLAN_LIMITS.premium.activeGoals).toBe(5);
+    const sql = migration("20261129000000_goals.sql");
+    expect(sql).toContain(`plan_limit integer := ${PLAN_LIMITS.free.activeGoals};`);
+    expect(sql).toContain(`plan_limit := ${PLAN_LIMITS.premium.activeGoals};`);
   });
 
   it("kategori kustom, budget kategori, dan budget bulanan hanya untuk premium", () => {

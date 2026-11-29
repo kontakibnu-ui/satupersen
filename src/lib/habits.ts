@@ -18,6 +18,8 @@ export type HabitView = {
   id: string;
   name: string;
   identity: string | null;
+  /** The goal this habit backs (GOAL-8), or null. */
+  goalId: string | null;
   /** Days this habit was checked, inside the streak lookback. */
   doneDates: DateKey[];
 };
@@ -32,7 +34,7 @@ export async function loadActiveHabits(
 ): Promise<HabitView[]> {
   const { data: habits, error } = await supabase
     .from("habits")
-    .select("id, name, identity")
+    .select("id, name, identity, goal_id")
     .eq("user_id", userId)
     .is("archived_at", null)
     .order("created_at", { ascending: true });
@@ -78,6 +80,7 @@ export async function loadActiveHabits(
     id: habit.id as string,
     name: habit.name as string,
     identity: (habit.identity as string | null) ?? null,
+    goalId: (habit.goal_id as string | null) ?? null,
     doneDates: doneByHabit.get(habit.id as string) ?? [],
   }));
 }

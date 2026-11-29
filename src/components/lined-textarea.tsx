@@ -5,8 +5,9 @@ import { BLEED } from "@/components/notebook";
 import { cn } from "@/lib/utils";
 
 /**
- * What the user writes in Belajar (the material, an explanation, an answer) sits
- * on ruled paper in Lora ink like the diary (DESIGN.md §6 version 4). The field
+ * What the user writes in Belajar (the material, an explanation, an answer) and
+ * in Tujuan (the goal and why it matters) sits on ruled paper in Lora ink like
+ * the diary (DESIGN.md §6 version 4, §17.3). The field
  * grows with its text and never scrolls itself, so the page is what scrolls.
  * Its label is visible and passed in by the caller. `onSheet` is for a field on
  * a binder sheet, whose ruled lines run to the sheet's edges (§14.3); the

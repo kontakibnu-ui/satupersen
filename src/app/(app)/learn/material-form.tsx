@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { callAction } from "@/lib/call-action";
 import { MAX_SOURCE_LENGTH, MAX_TITLE_LENGTH } from "@/lib/study/rules";
 import { createMaterial, updateMaterial } from "./actions";
-import { LinedTextarea } from "./lined-textarea";
+import { LinedTextarea } from "@/components/lined-textarea";
 
 const formatCount = (value: number) => new Intl.NumberFormat("id-ID").format(value);
 

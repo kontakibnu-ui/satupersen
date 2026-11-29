@@ -15,6 +15,7 @@ import { crisisResponseFor, CRISIS_SERVICE, type CrisisLanguage } from "@/config
 export function CrisisView({
   language,
   keepWritingHref,
+  onKeepWriting,
 }: {
   language: CrisisLanguage;
   /**
@@ -22,6 +23,8 @@ export function CrisisView({
    * filter would hold someone on this screen until the next day.
    */
   keepWritingHref?: string;
+  /** The same way back inside a form that stays on the page (Tujuan, GOAL-3). */
+  onKeepWriting?: () => void;
 }) {
   const isEnglish = language === "en";
 
@@ -56,6 +59,12 @@ export function CrisisView({
           <a href={keepWritingHref} className={buttonVariants({ variant: "link" })}>
             {isEnglish ? "Keep writing" : "Lanjut menulis"}
           </a>
+        ) : null}
+
+        {onKeepWriting ? (
+          <button type="button" onClick={onKeepWriting} className={buttonVariants({ variant: "link" })}>
+            {isEnglish ? "Keep writing" : "Lanjut menulis"}
+          </button>
         ) : null}
       </div>
     </section>

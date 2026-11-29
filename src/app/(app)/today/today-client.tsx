@@ -189,6 +189,7 @@ export function TodayClient({
         delta: body.delta,
         comparedTo: body.comparedTo,
         scoreReason: body.scoreReason,
+        goals: body.goals ?? [],
       });
       setSummarisedText(content);
       setSummarisedInputs(inputsKey);

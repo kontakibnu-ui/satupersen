@@ -1,6 +1,6 @@
 # DESIGN.md — arah dan aturan desain Satu Persen
 
-> Versi 5 · 2026-11-17, diperbarui 5.1 · 2026-11-22 (§15). Baca file ini sebelum mengerjakan tugas UI apa pun. Isinya keputusan terkunci.
+> Versi 5 · 2026-11-17, diperbarui 5.1 · 2026-11-22 (§15), 5.2 · 2026-11-29 (§17 Tujuan). Baca file ini sebelum mengerjakan tugas UI apa pun. Isinya keputusan terkunci.
 > Versi 5.1 (2026-11-22): user menyetujui dua belas usulan optimasi dari kanvas https://claude.ai/artifact/8Vka1v8KPBJhPuWqhkJ2gR (privat). **§15 menggantikan butir lama yang bertentangan dengannya.** Catatan user yang berlaku untuk semua layar: tidak ada kalimat kaku yang terdengar seperti hasil mesin, dan tidak ada baris petunjuk cara memakai antarmuka (contoh yang ditolak: "Ctrl + Enter dari mana saja di halaman ini"). Kalau sebuah layar butuh petunjuk seperti itu, perbaiki susunannya.
 > Versi 5 "Meja Tulis" dipilih user (2026-11-17) dari tiga arah mockup (A Halaman Buku, B Meja Tulis, C Tinta Pekat), lalu dijabarkan menjadi wireframe 21 layar dan dikoreksi user. Palet satu tinta, huruf, dan aturan versi 4 tetap; yang baru adalah karakter dari benda dan coretan tangan: lembaran binder, catatan tempel, cap tinta, coretan pulpen, dan navigasi tab pembatas. **§14 menggantikan butir lama yang bertentangan dengannya**, dan memuat panduan untuk fitur atau menu baru (§14.6).
 > Versi 4 "Buku tulis" dipilih user (2026-11-08) setelah audit UI dan perbandingan mockup (arah E2 di kanvas desain): user menilai versi 3 terasa generik, "terlalu warna warni", dan tidak suka angka tanggal besar Fraunces; yang dipertahankan atas permintaannya adalah menulis seperti di kertas bergaris dan ikon perasaan serta energi. Yang berubah: **satu tinta biru pulpen** untuk semua highlight (emas, sage, plum, dan lima warna mood dihapus; nama token lama tetap ada tetapi menunjuk ke tinta), kertas putih-gading dengan garis biru muda, huruf **Plus Jakarta Sans** (antarmuka dan judul) dan **Lora** (yang tertulis di kertas), kop "Hari / Tanggal" ala buku tulis sekolah menggantikan halaman kalender, mood dan energi tanpa kotak, kebiasaan bergaris tanpa chip api, dan hasil analisa satu lembar (angka selisih besar, strip 7 hari, analisa di garis buku). Keputusan user 2026-11-01 tetap: skor 0 sampai 100 tidak pernah tampil. Bagian di bawah yang menyebut emas, Fraunces, halaman kalender, atau warna per mood sudah diganti oleh catatan versi 4 di §3, §4, dan §6; layar selain Hari Ini menerima token dan huruf baru tetapi tata letaknya belum dirombak.
@@ -38,8 +38,10 @@ Aturan paling penting di file ini. Penekanan itu terbatas; kalau semua ditonjolk
 | Layar | Fokus (satu) | Tombol primary | Sengaja dibuat tenang |
 | --- | --- | --- | --- |
 | Hari Ini, menulis | Lembaran tulisan, langsung di bawah judul (lewat ukuran, posisi, dan ruang, bukan warna) | Analisa hari ini | Tanggal, pemantik, mood dan energi, daftar kebiasaan, status simpan |
-| Hari Ini, hasil | Angka skor | Tidak ada | Delta, alasan, daftar, "Untuk besok", tautan ubah tulisan |
-| Kebiasaan | Daftar centang hari ini | "Tambah kebiasaan" hanya saat daftar kosong; selain itu tautan | Streak, identitas |
+| Hari Ini, hasil | Angka skor | Tidak ada | Delta, alasan, blok "Tujuanmu hari ini" dengan tombol soft "Tandai" (§17.4), daftar, "Untuk besok", tautan ubah tulisan |
+| Tujuan & Kebiasaan (`/habits`) | Daftar centang hari ini | "Tambah kebiasaan" hanya saat daftar kosong; selain itu tautan | Baris tujuan (§17.1), streak, identitas |
+| Halaman tujuan | Angka persen | Tidak ada ("Ubah tujuan" tombol sekunder) | Alasan, langkah, kebiasaan pendukung, jejak, arsip |
+| Tujuan baru, ubah tujuan | Form | Simpan tujuan | "Bantu susun langkahnya" (soft), tambah langkah |
 | Uang | Sisa uang bulan ini (total pengeluaran sampai ada pemasukan) | Tambah pengeluaran | Tambah pemasukan (tombol sekunder), "Isi dari screenshot bank" (tautan), perbandingan dan grafik masuk lawan keluar, daftar transaksi, kategori, sisa budget |
 | Progres (tab Grafik) | Angka rata-rata periode dan garis grafik | Tidak ada | Tab bagian, batang dimensi, "sejak mulai" |
 | Progres (tab Riwayat, Laporan) | Kalender dan lembaran baca; laporan terbaru | Tidak ada | Tab bagian |
@@ -110,7 +112,7 @@ Lebar maksimum konten: 640 px untuk Hari Ini, Kebiasaan, Belajar, Uang, dan Akun
 | Label | Rute | Isi |
 | --- | --- | --- |
 | Hari Ini | `/today` | Menulis, mood, energi, centang kebiasaan, hasil analisa |
-| Kebiasaan | `/habits` | Kelola kebiasaan |
+| Kebiasaan | `/habits`, `/habits/goals/…` | Tujuan dan kebiasaan. Judul layar "Tujuan & Kebiasaan"; label menu tetap "Kebiasaan" (keputusan user 2026-11-29, §17) |
 | Belajar | `/learn` | Materi, "Jelaskan dengan kata sendiri", review berjarak (PRD LEARN) |
 | Uang | `/expenses` | Pengeluaran dan budget |
 | Progres | `/dashboard`, `/history`, `/reports` | Tiga tab: Grafik, Riwayat (kalender dan tulisan lampau), Laporan |
@@ -653,3 +655,50 @@ Untuk PRD EXP-9 dan EXP-10. Arah Analisa dipilih user dari tiga arah di kanvas h
   6. **Perbarui.** Di bawah semuanya, untuk Premium yang sudah punya analisa: tombol sekunder "Perbarui analisa" (ikon RefreshCw) dan kalimat 14 `text-muted` "Dibaca AI dari catatanmu, 22 November 14.05". Bila sudah diperbarui hari ini, tombolnya nonaktif dengan label "Bisa diperbarui lagi besok".
 - **Kosong.** Bulan tanpa pengeluaran: keadaan kosong §14.3 dengan ikon ChartLine, "Belum ada pengeluaran di November 2026.", dan tautan "Kembali ke Uang".
 - **Memuat.** Bentuk memuat meniru susunan layar (§15.5): judul, lembaran, kepala bagian, dan baris.
+
+## 17. Tujuan (disetujui user 2026-11-29)
+
+Untuk PRD GOAL. Dari tiga arah di kanvas https://claude.ai/artifact/FHBtfbXEfPGLs8aHijVA4h (privat), user memilih rekomendasi: **arah B** (baris tujuan ringkas di halaman Kebiasaan, detail di halaman tujuan sendiri) **ditambah blok tujuan dari arah A** di dalam lembaran analisa Hari Ini, dengan label menu tetap "Kebiasaan". Catatan tempel yang digeser (A) dan tujuan di halaman menulis (C) tidak dipakai. Bila kanvas dan teks ini berbeda, teks ini yang berlaku; angka di kanvas hanya contoh. Tidak ada token, font, bentuk coretan, atau wadah baru (§14.6).
+
+### 17.1 Tujuan & Kebiasaan (`/habits`)
+
+- **Kepala layar.** Baris tanggal 14 `text-muted`, judul "Tujuan & Kebiasaan" 28/700, kalimat 16 `text-muted` "Tujuan besar, langkah kecil tiap hari." Label menu bawah dan header tetap "Kebiasaan".
+- **Bagian Tujuan.** Langsung di halaman dengan kepala bagian "Tujuan" (info kanan "2 tujuan"), di atas lembaran "Centang hari ini". Fokus layar tetap daftar centang (§2), jadi bagian ini sengaja ringkas. Tiap tujuan aktif satu baris tautan bergaris `rule`, padding 14 px: judul 16/600 dengan persen 14 `text-muted` `tabular-nums` di kanan; di bawahnya batang 6 px (track `surface-muted`, isi `primary`, bulat penuh) selebar kolom; lalu keterangan 14 `text-muted` "35 hari bergerak", ditambah ", 2 langkah naik hari ini" bila ada; chevron `text-muted` di kanan baris. Tujuan tercapai: keterangan "Tercapai 3 Mei". Di bawah daftar, tautan "Tujuan baru" dengan ikon Plus.
+- **Kosong.** Keadaan kosong §14.3: kartu polos rata tengah, ikon `Target` dalam lingkaran `primary-soft` 56 px, judul "Belum ada tujuan" 16/700, kalimat 16 `text-muted` "Tulis satu hal besar yang sedang kamu kejar. Analisa harian akan mencatat tiap langkahmu ke sana.", tombol soft "Tulis tujuanmu". Lembaran "Centang hari ini" tetap di bawahnya.
+- **Batas gratis.** Di tempat tautan "Tujuan baru": teks 14 "Paket gratis memuat 1 tujuan aktif. Tujuan lebih banyak ada di Premium." dan tautan "Lihat paket" (§6 Batas premium; angka mengikuti `src/config/plans.ts`).
+- **Kebiasaan yang terkait tujuan** tidak diberi tanda di halaman ini. Kaitannya terlihat dan dipilih di halaman tujuan (§17.2, "Kaitkan kebiasaan").
+
+### 17.2 Halaman tujuan (`/habits/goals/[id]`)
+
+Lebar 640 px seperti Kebiasaan, item menu Kebiasaan tetap aktif. Berurutan:
+1. Tautan kembali "Tujuan & Kebiasaan" (ChevronLeft), judul layar = judul tujuan 28/700, baris 14 `text-muted` "Sejak 12 Oktober, target Juni 2027" (tanpa target: "Sejak 12 Oktober").
+2. **Angka fokus**: persen 44/700 `primary`, kalimat 14 `text-muted` "35 hari bergerak dari 49 hari sejak mulai" dengan garis bawah coretan di "35 hari bergerak", lalu batang 6 px selebar kolom. Tujuan tercapai: kalimatnya "Tercapai 3 Mei, setelah 52 hari bergerak".
+3. **Catatan tempel** "Kenapa ini penting" berisi alasan dalam Lora miring 18; tidak tampil bila alasan kosong.
+4. **Langkah**: kepala bagian (info "1 dari 5 selesai"), baris 56 px bergaris `rule`. Kiri kotak 26 px seperti kebiasaan (centang coretan bila selesai). Judul 16; langkah berhitungan diberi batang 140 px di bawah judul dan angka "2 dari 3" 14 `text-muted` di kanan; keterangan 14 `text-muted` "Naik hari ini" atau "Selesai 3 November" bila ada. Ketuk langkah centang untuk mencentang atau membatalkan. Ketuk langkah berhitungan untuk membuka sheet "Ubah langkah": judul langkah, angka besar di tengah dengan tombol − dan + 44 px bertepi `control`, "dari 20" 14 `text-muted`, satu tombol primary "Simpan".
+5. **Kebiasaan pendukung**: kepala bagian (info "1 kebiasaan"), baris kebiasaan tanpa kotak centang (nama 16, identitas Lora miring 14 `text-muted`, turus dan "12 hari" di kanan), lalu tautan "Kaitkan kebiasaan" (ikon Plus) yang membuka sheet "Kaitkan kebiasaan" berisi daftar kebiasaan aktif sebagai pilihan centang dan satu tombol primary "Simpan". Tanpa kebiasaan aktif: kalimat 14 `text-muted` "Belum ada kebiasaan aktif untuk dikaitkan."
+6. **Jejak**: kepala bagian (info "35 hari"). Tiap hari bergerak satu baris tautan ke Riwayat tanggal itu, padding 12 px: tanggal 14/600 `text` ("Minggu, 29 November"), kalimat bukti 16, lalu kemajuan yang ditandai 14 `text-muted` ("Portofolio jadi 2 dari 3, lamaran jadi 9 dari 20"). Usulan yang belum ditandai dan masih berlaku menampilkan tombol soft kecil 44 px "Tandai" di kanan baris (di luar area tautan). Lima terbaru, lalu tautan "Lihat semua jejak". Belum ada jejak: kalimat 14 `text-muted` "Hari pertama yang menggerakkan tujuan ini akan tercatat di sini setelah kamu menganalisa hari."
+7. Tombol sekunder "Ubah tujuan" selebar kolom, lalu tautan kecil `text-muted` "Arsipkan tujuan" di tengah. Arsip memakai konfirmasi di tempat seperti arsip kebiasaan (§15.7): kalimat "Hilang dari daftar dan dari analisa. Langkah dan jejaknya tetap tersimpan.", tombol sekunder "Ya, arsipkan", dan tautan "Batal".
+
+Tidak ada tombol primary di halaman ini, kecuali di dalam sheet.
+
+### 17.3 Tujuan baru dan ubah tujuan
+
+`/habits/goals/new`; ubah tujuan memakai form yang sama dengan judul "Ubah tujuan" dan isian terisi. Lebar 640 px.
+- Tautan kembali "Tujuan & Kebiasaan", judul "Tujuan baru" 28/700, kalimat 16 `text-muted` "Satu hal besar, lalu langkah-langkah ke sana."
+- Label terlihat 14/600. "Tujuanmu" dan "Kenapa ini penting buatmu?" berupa textarea Lora 18 `primary` bergaris dengan garis bawah `control`, sama dengan Form materi (§6, komponen `LinedTextarea`), minimal 2 baris supaya tinggi sentuhnya lewat 44 px, dan tumbuh mengikuti isi. Form ada di kartu polos seperti Materi baru. "Target waktu" dengan keterangan "(boleh kosong)" 14 `text-muted` berupa input bulan biasa (Plus Jakarta Sans, tinggi 52).
+- **Langkah ke sana**: kepala bagian dengan info kanan "Hitungan". Tiap baris minimal 56 px bergaris `rule`: teks langkah 16 yang turun baris (bukan terpotong), dan di kanan kolom hitungan 64 px (input angka, radius 12, tepi `control`, rata tengah, "–" bila kosong), keduanya berlabel untuk pembaca layar ("Langkah 2", "Hitungan langkah 2"). Placeholder baris pertama "Contoh: kirim 20 lamaran". Di bawahnya tautan "Tambah langkah" (ikon Plus), sampai 10 langkah.
+- **"Bantu susun langkahnya"**: tombol soft selebar kolom dengan ikon `ListChecks`, hanya selama belum ada langkah yang diisi. Saat berjalan: label "Menyusun…" nonaktif dan baris status 14 `text-muted` "Sedang menyusun langkah dari tujuanmu…". Setelah berhasil: tombol hilang, kotak `surface-muted` radius 12 berisi kalimat 14 "Disusun AI dari tujuan dan alasanmu. Ubah, hapus, atau tambah sendiri.", lalu langkah terisi. Gagal: kalimat "Langkahnya belum bisa disusun. Coba lagi, atau tulis sendiri." dan tombol sekunder "Coba lagi". Krisis: teks tetap §9 di tempat itu.
+- Satu tombol primary "Simpan tujuan" (ubah: "Simpan") selebar kolom di bawah. Kesalahan isian ditulis di bawah field yang bersangkutan.
+
+### 17.4 Hari Ini: Tujuanmu hari ini
+
+- Di dalam lembaran hasil analisa (§14.3 Hasil analisa), **setelah alasan skor dan sebelum garis ganda teks analisa**, dibuka garis ganda `rule-strong` yang menembus tepi lembaran. Hanya tampil bila ada tujuan yang bergerak; tidak tampil di mode krisis. Hasil analisa tetap satu lembar.
+- Judul 14/700 `text` "Tujuanmu hari ini" tanpa ikon. Per tujuan: judul 16/600 dan persen 14 `text-muted` di kanan, lalu kalimat bukti dalam Lora 18 `primary` di garis buku.
+- Tiap usulan satu baris minimal 56 px bergaris `rule` yang menembus tepi: judul langkah 16, keterangan 14 `text-muted` ("Jadi 2 dari 3, sebelumnya 1"; langkah centang "Selesai hari ini"), dan tombol soft kecil 44 px "Tandai" di kanan. Setelah ditandai: tombol diganti centang coretan dan "Tercatat" 14/600 `primary`, keterangan "2 dari 3", dan persen tujuan di atasnya ikut berubah.
+- Di bawah usulan satu kalimat 14 `text-muted` dengan `aria-live="polite"`: "Kalau dua-duanya ditandai, tujuan ini naik dari 33% ke 42%." (satu usulan: "Kalau ditandai, …"; sebagian: "Tandai satu lagi, tujuan ini jadi 42%."; semua: "Tercatat. Tujuan ini sekarang 42%."). Angkanya dari `progress.ts`, bukan dari AI.
+- Tujuan yang bergerak tanpa usulan hanya menampilkan judul, persen, dan buktinya.
+- Tanpa garis bawah coretan di blok ini (§14.1 aturan 3: coretan hari itu sudah di kalimat delta). Laptop: tetap di lembaran kolom kiri (§15.1).
+
+### 17.5 Memuat dan gagal
+
+Bentuk memuat Kebiasaan ditambah kepala bagian dan dua baris tujuan; halaman tujuan punya bentuk memuat sendiri (kepala, angka, catatan, baris) seperti §15.5. Gagal memuat memakai pola §15.5. "Tandai" yang gagal menulis "Belum tersimpan. Coba lagi." 14 di baris itu dan tombolnya kembali bisa diketuk.

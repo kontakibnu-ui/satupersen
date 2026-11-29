@@ -34,13 +34,14 @@ Terutama usia 18 sampai 25: mahasiswa, pelajar, pekerja yang ingin berubah, penc
 | Tanya diary-mu (tanya jawab AI atas riwayat diary sendiri) | ASK |
 | Belajar: retrieval, spacing, dan elaborasi, terinspirasi buku *Make It Stick* (disetujui user 2026-11-15) | LEARN |
 | Ruang baca di Belajar: unggah dan baca e-book, lalu jadikan bagiannya materi (disetujui user 2026-11-17) | READ |
+| Tujuan: big idea dengan langkah, persennya naik dari analisa harian (disetujui user 2026-11-29) | GOAL |
 | Curhat lewat WhatsApp | WA |
 | Langganan dan pembayaran | SUB |
 | Landing page, privasi, export dan hapus akun, PWA (bisa dipasang di layar utama HP, tanpa mode offline) | LAUNCH |
 
 **Ditunda (jangan dibangun, catat di `TASKS.md` bagian "Ide ditunda")**
 
-Pesan suara WhatsApp, catat expense atau habit lewat WhatsApp, scan struk, aplikasi native, goals/OKR, tidur dan olahraga, fitur sosial, wearable, laporan tahunan oleh AI.
+Pesan suara WhatsApp, catat expense atau habit lewat WhatsApp, scan struk, aplikasi native, OKR dan tujuan bertingkat (tujuan dengan langkah masuk MVP sebagai GOAL, 2026-11-29), tidur dan olahraga, fitur sosial, wearable, laporan tahunan oleh AI.
 
 **Batasan keras**
 
@@ -148,6 +149,21 @@ Tempat membaca e-book milik user di dalam Satu Persen, supaya bagian penting dar
 - READ-9: Salinan buku disimpan di Cache Storage browser setelah dibuka pertama kali, terpisah per user, supaya buka ulang tidak mengunduh lagi. Salinan dihapus saat buku dihapus dan saat user keluar lewat tombol Keluar; salinan milik akun lain di perangkat yang sama dihapus saat pembaca dibuka.
 - READ-10: Hapus buku dengan konfirmasi di tempat; file dan barisnya terhapus, dan untuk free konfirmasinya menjelaskan bahwa slot tidak kembali. Hapus akun menghapus semua file buku di Storage secara eksplisit, karena file tidak ikut terhapus bersama baris database. Export memuat daftar buku (judul, format, ukuran, tanggal, posisi), bukan filenya. Judul dan isi buku tidak pernah masuk log.
 
+**GOAL** (Tujuan; disetujui user 2026-11-29: arah B dari kanvas https://claude.ai/artifact/FHBtfbXEfPGLs8aHijVA4h ditambah blok tujuan dari arah A di hasil analisa; tampilan di `DESIGN.md` §17)
+
+Menyambungkan jurnal harian dengan hal besar yang sedang dikejar user. **Persen kemajuan selalu dihitung kode dari langkah yang user tulis.** AI hanya membaca tulisan harian, menyebut tujuan yang bergerak beserta buktinya, dan mengusulkan kemajuan langkah; usulan baru berlaku setelah user menandainya.
+- GOAL-1: Halaman `/habits` berjudul "Tujuan & Kebiasaan"; label menu tetap "Kebiasaan" (keputusan user). Di atas "Centang hari ini" ada bagian "Tujuan": satu baris tautan per tujuan aktif berisi judul, persen, batang, "N hari bergerak", dan "N langkah naik hari ini" bila ada; lalu tautan "Tujuan baru". Tanpa tujuan aktif: keadaan kosong dengan ajakan "Tulis tujuanmu".
+- GOAL-2: Buat tujuan di `/habits/goals/new` dan ubah di halaman tujuan. Isian: judul (wajib, 1 sampai 120 karakter), "Kenapa ini penting buatmu?" (opsional, maksimal 300), target waktu berupa bulan (opsional, bukan bulan yang sudah lewat), dan 1 sampai 10 langkah. Tiap langkah punya judul (1 sampai 120) dan hitungan opsional (bilangan bulat 2 sampai 999); tanpa hitungan berarti langkah centang. Langkah yang dikosongkan dihapus saat disimpan. Hitungan yang diubah tidak boleh di bawah angka yang sudah tercapai. Ditolak di klien dan server dengan pesan jelas.
+- GOAL-3: "Bantu susun langkahnya", tampil selama belum ada langkah yang diisi: AI (`AI_MODEL_DAILY`) menyusun 3 sampai 7 langkah dari judul dan alasan, divalidasi zod dengan aturan GOAL-2, lalu mengisi form. Tidak ada yang tersimpan sebelum user menekan "Simpan tujuan". Judul dan alasan diperiksa filter krisis (`crisis.ts`) sebelum AI dipanggil; terdeteksi: teks tetap §7 dan AI tidak dipanggil. Judul dan alasan adalah data, bukan perintah. Gagal: coba ulang 1x (AI-2), lalu pesan gagal dan "Coba lagi"; tanpa langkah palsu. Ikut RATE-1 dan batas token bulanan (§8), token dicatat di `ai_usage` (fitur `goal`).
+- GOAL-4: Persen dihitung di kode (`src/lib/goals/progress.ts`, dengan tes), tidak pernah oleh AI: rata-rata kemajuan semua langkah, tiap langkah berbobot sama. Langkah centang bernilai 0 atau 1; langkah berhitungan bernilai angka tercapai dibagi hitungannya, maksimal 1. Hasilnya dibulatkan ke bawah, jadi 100% hanya bila semua langkah selesai. Saat itu tujuan menulis "Tercapai {tanggal}" dan tetap tampil sampai diarsipkan.
+- GOAL-5: Semua jalur analisa harian (web, `selesai` di WhatsApp, dan otomatis 22:00) menerima tujuan aktif user: judul dan langkah beserta angkanya, memakai kode pendek, tanpa alasan dan target waktu. Output tambahan `goals` (§5) berisi tujuan yang bergerak hari itu, satu kalimat bukti dari tulisan, dan usulan kemajuan langkah. Kode membuang tujuan atau langkah yang tidak dikenal, usulan yang tidak menaikkan angka atau melewati hitungan, dan tujuan tanpa bukti. Tujuan yang bergerak disimpan di `goal_days` (satu baris per tujuan per tanggal lokal; analisa ulang menimpanya). Jumlah baris itu adalah "hari bergerak". Usulan tidak pernah mengubah langkah dengan sendirinya. Mode krisis (`risk_flag`) tidak menyimpan dan tidak menampilkan apa pun dari `goals`.
+- GOAL-6: Di hasil analisa Hari Ini, blok "Tujuanmu hari ini" ada di dalam lembaran analisa, hanya bila ada tujuan yang bergerak: judul dan persen, kalimat bukti, dan tiap usulan dengan tombol "Tandai". Server action "Tandai" memeriksa kepemilikan, bahwa usulan itu ada di `goal_days` milik user, dan bahwa angkanya masih menaikkan langkah, lalu menyimpan angka baru dan mencatat waktu ditandai. Layar lalu menulis "Tercatat" dan persen yang baru. Usulan yang tidak ditandai tidak mengubah apa pun.
+- GOAL-7: Halaman tujuan `/habits/goals/[id]` berisi judul, persen sebagai angka fokus, "N hari bergerak dari M hari sejak mulai", catatan tempel "Kenapa ini penting" bila diisi, dan daftar langkah. Langkah centang dicentang atau dibatalkan langsung; angka langkah berhitungan diubah di sheet. Di bawahnya kebiasaan pendukung (GOAL-8), lalu Jejak: tanggal, kalimat bukti, dan kemajuan yang ditandai, terbaru dulu, masing-masing menaut ke Riwayat tanggal itu. Usulan yang belum ditandai tetap bisa ditandai dari Jejak selama angkanya masih menaikkan langkah. Ada juga "Ubah tujuan" dan "Arsipkan tujuan". Arsip, bukan hapus: tujuan arsip hilang dari daftar dan dari analisa, tetapi langkah dan jejaknya tetap tersimpan.
+- GOAL-8: Satu kebiasaan bisa dikaitkan ke satu tujuan lewat "Kaitkan kebiasaan" di halaman tujuan (sesuai mockup B2). Kaitan ini hanya tampilan; tidak mengubah persen tujuan maupun skor harian.
+- GOAL-9: Batas tujuan aktif per plan dicek di server dan dijaga trigger database: gratis 1, premium 5 (§8). Tujuan arsip tidak dihitung. Saat premium berakhir, tujuan aktif yang sudah ada tetap jalan; menambah atau mengaktifkan tujuan mengikuti batas gratis (SUB-3).
+- GOAL-10: Tujuan bukan dimensi skor. Bobot §5 tidak berubah. Daftar tujuan boleh menjadi konteks rubrik `ai_dimension_score` ("progres terhadap tujuan"), dengan syarat `npm run eval:daily` ditambah kasus dengan dan tanpa tujuan, lalu tetap lulus: goyang paling banyak 1 langkah, dan konteks tujuan menggeser nilai entri yang sama paling banyak 1 langkah.
+- GOAL-11: Tujuan, langkah, jejak, dan kaitan kebiasaan ikut export dan terhapus bersama akun. Judul, alasan, langkah, dan bukti tidak pernah masuk log. Balasan WhatsApp tidak menyebut tujuan; usulan langkah hanya ditandai di web (keputusan user 2026-11-29).
+
 **WA, SUB, LAUNCH:** lihat §6, §8, dan `TASKS.md` Fase 6.
 
 ## 5. Skor dan aturan AI
@@ -157,8 +173,8 @@ Skor harian 0 sampai 100, separuh lebih berasal dari data objektif. Bobot adalah
 | Dimensi | Bobot | Sumber |
 | --- | --- | --- |
 | Kebiasaan | 30% | Persentase habit aktif yang selesai hari itu |
-| Produktivitas dan progres | 30% | `ai_dimension_score` (0 sampai 10, rubrik tetap) |
-| Mood dan energi | 25% | Rata-rata mood dan energi yang diinput user |
+| Produktivitas dan progres | 45% | `ai_dimension_score` (0 sampai 10, rubrik tetap dengan patokan per rentang; hanya dari isi tulisan, bukan dari habit atau mood). Bobot terbesar (keputusan user 2026-11-28) karena tulisan menunjukkan apa yang benar-benar dikerjakan; dinaikkan setelah `npm run eval:daily` menunjukkan nilai berulang goyang paling banyak satu langkah |
+| Mood dan energi | 10% | Rata-rata mood dan energi yang diinput user. Diturunkan dari 25% (keputusan user 2026-11-28): perasaan bukan hal yang harus "1% lebih baik", dan di 25% satu langkah energi menggeser skor sekitar 3 poin |
 | Keuangan | 15% | Jika ada pemasukan bulan itu: rasio tabungan bulan berjalan, (masuk dikurangi keluar sampai hari itu) dibagi masuk, penuh di 20% atau lebih dan 0 di 0% atau kurang (EXP-5). Jika tidak ada pemasukan: pengeluaran hari itu vs budget harian (budget bulanan dibagi hari; premium) |
 
 Dimensi tanpa data (mis. user belum punya habit atau budget) dikeluarkan dan bobotnya dibagi ulang ke dimensi lain.
@@ -183,6 +199,7 @@ Dimensi tanpa data (mis. user belum punya habit atau budget) dikeluarkan dan bob
 | score_reason | string | Wajib merujuk kejadian nyata dari entri |
 | risk_flag | boolean | true jika ada tanda krisis (§7) |
 | language | "id", "en", atau "mixed" | Bahasa dominan entri |
+| goals | array (GOAL-5) | Hanya tujuan yang bergerak hari itu; kosong bila tidak ada atau user belum punya tujuan. Tiap item: `goal` (kode pendek dari prompt), `evidence` (1 kalimat, maksimal 120 karakter, wajib merujuk kejadian nyata di tulisan), `steps` (usulan, boleh kosong: kode langkah dan angka baru; langkah centang memakai 1). Kode memeriksa semuanya dan membuang yang tidak valid |
 
 **Aturan perilaku AI**
 1. Balas dalam bahasa dominan entri. Pahami bahasa campur dan slang (gabut, mager, overthinking, burnout, healing).
@@ -191,6 +208,7 @@ Dimensi tanpa data (mis. user belum punya habit atau budget) dikeluarkan dan bob
 4. Entri sangat pendek (kurang dari 20 kata): `ai_dimension_score` 5 dan ajak user menambah detail.
 5. Temperature 0.2 sampai 0.3 untuk ringkasan agar skor stabil.
 6. Dilarang memberi diagnosis, saran medis, atau obat.
+7. Tujuan disebut bergerak hanya bila tulisan menyebut aksi nyata yang berkaitan dengannya. Niat, rencana, atau perasaan tanpa aksi bukan kemajuan. Usulan angka hanya dari jumlah yang tertulis ("kirim 2 lamaran"), tidak ditebak (GOAL-5).
 
 ## 6. Curhat lewat WhatsApp
 
@@ -249,6 +267,7 @@ Dimensi tanpa data (mis. user belum punya habit atau budget) dikeluarkan dan bob
 - Isi dari e-statement (EXP-9): file tidak pernah meninggalkan HP, dan password PDF hanya dipakai di HP. Teksnya, dengan deretan angka panjang, alamat email, dan nama di profil disamarkan, dikirim ke penyedia model lalu dibuang, tidak disimpan dan tidak masuk log (persetujuan user 2026-11-22). Nama lawan transaksi, merchant, alamat, dan saldo yang tertulis di e-statement tetap ikut terkirim. Yang tersimpan hanya transaksi yang user centang, sebagai catatan uang biasa. Kebijakan privasi menyebutnya.
 - Analisa uang (EXP-10): angka bulan itu dan daftar transaksinya, termasuk catatan (deretan angka panjang disamarkan), dikirim ke penyedia model (persetujuan user 2026-11-22). Hasil analisa disimpan di `money_analyses`, ikut export, dan terhapus bersama akun. Kebijakan privasi menyebutnya.
 - Ruang baca (READ): file e-book disimpan privat di Supabase Storage dan tidak pernah dikirim ke penyedia model; salinannya disimpan di browser user (READ-9). Hanya teks yang user pilih sendiri lewat "Jadikan materi" yang bisa sampai ke penyedia model, lewat pemeriksaan LEARN. User hanya boleh mengunggah file yang berhak ia simpan; ketentuan layanan melarang file yang melanggar hak cipta dan menyediakan jalur laporan penurunan konten (kontaknya diisi manusia). Kebijakan privasi dan ketentuan menyebutnya; draf wajib ditinjau manusia (persetujuan fitur oleh user 2026-11-17).
+- Tujuan (GOAL): judul, alasan, target waktu, langkah, dan jejak disimpan di database, ikut export, dan terhapus bersama akun. Judul dan langkah beserta angkanya dikirim ke penyedia model setiap analisa harian; judul dan alasan dikirim saat user menekan "Bantu susun langkahnya" (persetujuan fitur oleh user 2026-11-29). Kebijakan privasi tidak menambah kalimat khusus tentang tujuan (keputusan user 2026-11-29).
 
 **Klien tidak dipercaya: tidak ada yang penting di sisi browser**
 
@@ -266,7 +285,7 @@ Semua yang dikirim ke browser bisa dilihat lewat Inspect, tab Network, bundle Ja
 **Rate limit (disetujui user 2026-11-15, "pasang tapi jangan sampai mengganggu penggunaan normal")**
 
 Kuota mengatur berapa banyak, rate limit mengatur seberapa cepat. Rate limit menutup dua celah yang tidak ditutup kuota: banyak permintaan di detik yang sama yang semuanya melihat "jatah masih ada", dan percobaan gagal yang tidak memotong kuota tetapi tetap dibayar.
-- RATE-1: Maksimal **5 panggilan AI per menit per user**, dihitung di tabel server `rate_limits` lewat satu fungsi database yang atomik (aman dipakai banyak instance Vercel sekaligus). Satu ember dipakai bersama oleh "Analisa hari ini", pemeriksaan Belajar, "Isi dari screenshot" (EXP-7), "Dari e-statement" (EXP-9, satu ketukan baca dihitung satu walau servernya memanggil model per bagian), dan "Analisa uang" (EXP-10). WhatsApp sudah punya batas banjir sendiri yang dihitung dari `wa_messages` (lebih dari 10 pesan per menit disimpan tanpa dibalas), jadi tidak memakai tabel ini.
+- RATE-1: Maksimal **5 panggilan AI per menit per user**, dihitung di tabel server `rate_limits` lewat satu fungsi database yang atomik (aman dipakai banyak instance Vercel sekaligus). Satu ember dipakai bersama oleh "Analisa hari ini", pemeriksaan Belajar, "Isi dari screenshot" (EXP-7), "Dari e-statement" (EXP-9, satu ketukan baca dihitung satu walau servernya memanggil model per bagian), "Analisa uang" (EXP-10), dan "Bantu susun langkahnya" (GOAL-3). WhatsApp sudah punya batas banjir sendiri yang dihitung dari `wa_messages` (lebih dari 10 pesan per menit disimpan tanpa dibalas), jadi tidak memakai tabel ini.
 - RATE-2: Yang dihitung adalah ketukan yang memanggil AI. Coba ulang otomatis karena format jawaban model salah (AI-2) tidak dihitung lagi. Menulis, simpan otomatis, menilai sendiri, dan membuka halaman tidak pernah dibatasi.
 - RATE-3: Saat batas tercapai, layar menampilkan "Tunggu sebentar ya, kamu bisa coba lagi dalam N detik." dan tulisan tetap tersimpan. Bila hitungan tidak bisa dibaca, permintaan diloloskan dan kejadiannya dicatat di log (tanpa isi), supaya gangguan database tidak memblokir pemakaian normal.
 
@@ -306,7 +325,7 @@ Sumber angka satu-satunya: `src/config/plans.ts` (landing, halaman Paket, dan ce
 
 **Dasar hitungan biaya (2026-11-01):** harga publik OpenRouter untuk model di `AI_MODEL_*` dengan provider menengah yang lolos `data_collection: deny` (asumsi USD 0,30 per juta token input dan 1,20 per juta output, kurs Rp 16.500 per USD). Satu analisa harian sungguhan tercatat 659 token input dan 718 token output (termasuk token berpikir model), biaya USD 0,00059, sekitar Rp 10. Bulan premium normal sekitar 360 ribu token (sekitar Rp 2.500). Biaya gateway per transaksi belum diketahui, diasumsikan sekitar Rp 4.500; paket panjang hanya kena satu kali.
 
-**Batas token AI bulanan (lunak, keputusan user 2026-11-01):** gratis 150.000 token, premium 1.200.000 token per bulan kalender lokal, dihitung dari token yang dilaporkan OpenRouter dan dicatat di `ai_usage`. Lewat batas: analisa pertama tiap hari tetap jalan; analisa ulang, balasan chat AI di WhatsApp, pemeriksaan AI Belajar, "Isi dari screenshot", "Dari e-statement", dan "Analisa uang" (input manual dan grafik tetap jalan) berhenti (satu pemberitahuan per hari untuk WhatsApp) sampai tanggal 1. Laporan terjadwal dan review Belajar dengan penilaian sendiri tetap jalan. Batas premium menjaga bulan terberat di bawah separuh harga efektif paket 12 bulan.
+**Batas token AI bulanan (lunak, keputusan user 2026-11-01):** gratis 150.000 token, premium 1.200.000 token per bulan kalender lokal, dihitung dari token yang dilaporkan OpenRouter dan dicatat di `ai_usage`. Lewat batas: analisa pertama tiap hari tetap jalan; analisa ulang, balasan chat AI di WhatsApp, pemeriksaan AI Belajar, "Isi dari screenshot", "Dari e-statement", "Analisa uang", dan "Bantu susun langkahnya" (input manual, grafik, dan tujuan yang ditulis sendiri tetap jalan) berhenti (satu pemberitahuan per hari untuk WhatsApp) sampai tanggal 1. Laporan terjadwal dan review Belajar dengan penilaian sendiri tetap jalan. Batas premium menjaga bulan terberat di bawah separuh harga efektif paket 12 bulan.
 
 | Fitur | Gratis | Premium |
 | --- | --- | --- |
@@ -315,6 +334,7 @@ Sumber angka satu-satunya: `src/config/plans.ts` (landing, halaman Paket, dan ce
 | Buat ulang ringkasan | 1x per hari | 3x per hari |
 | Balasan AI di WhatsApp | 1 per hari | 30 per hari |
 | Habit aktif | 3 | Tanpa batas |
+| Tujuan aktif (GOAL-9, keputusan user 2026-11-29) | 1 | 5 |
 | Expense | Input dan total bulanan | Budget dan kategori kustom |
 | Dari e-statement (EXP-9, keputusan user 2026-11-22) | Tidak | Ya |
 | Grafik laju dan kategori uang (EXP-10) | Ya | Ya |
@@ -350,7 +370,7 @@ Dua belas tabel inti, ditambah tabel Belajar dan rate limit di bawahnya. Semua t
 | daily_summaries | id, user_id, date, status text, summary, strengths jsonb, improvements jsonb, tomorrow_tip, ai_dimension_score smallint, score smallint, score_dimensions jsonb, delta_pct numeric, score_reason, risk_flag boolean, model text, regen_count smallint | UNIQUE (user_id, date); status in (pending, done, failed) |
 | reports | id, user_id, type text, period_start date, period_end date, content jsonb, created_at | UNIQUE (user_id, type, period_start); type in (weekly, monthly) |
 | subscriptions (server) | id, user_id, provider text, provider_ref text, plan text, status text, current_period_end | UNIQUE provider_ref |
-| ai_usage (server) | id, user_id, feature text, model text, prompt_tokens int, completion_tokens int, cost_usd numeric, created_at | feature in (daily, chat, report, study, receipt, statement, money); satu baris per panggilan model termasuk percobaan ulang; user hanya membaca miliknya; jumlah bulanan lewat RPC `ai_tokens_since` |
+| ai_usage (server) | id, user_id, feature text, model text, prompt_tokens int, completion_tokens int, cost_usd numeric, created_at | feature in (daily, chat, report, study, receipt, statement, money, goal); satu baris per panggilan model termasuk percobaan ulang; user hanya membaca miliknya; jumlah bulanan lewat RPC `ai_tokens_since` |
 | whatsapp_links | user_id, phone text, verified_at, opted_in boolean, reminder_time time, last_inbound_at timestamptz | PK user_id; UNIQUE phone; phone = format digit E.164 tanpa "+" seperti dikirim Meta |
 | whatsapp_link_codes (server) | code text, user_id, expires_at | PK code |
 | wa_messages (server) | id, user_id (nullable), wa_message_id text, direction text, kind text, body text, created_at | UNIQUE wa_message_id (idempotensi webhook); direction in (in, out); kind untuk pesan keluar in (ai_reply, notice, crisis, summary, reminder, help); jumlah `ai_reply` per tanggal lokal user = pemakaian batas harian |
@@ -380,6 +400,15 @@ File disimpan di bucket Storage privat `books` (maksimal 50 MB per file, hanya t
 | Tabel | Kolom | Constraint |
 | --- | --- | --- |
 | money_analyses (server) | id uuid, user_id, month date, paragraphs jsonb, next_month text, through_date date, generated_on date, model text, created_at, updated_at | ON DELETE CASCADE dari `auth.users`; UNIQUE (user_id, month); month = tanggal 1; paragraphs array 1 sampai 3 teks; next_month maks 180; `through_date` = hari terakhir yang ikut dibaca; `generated_on` = tanggal lokal user saat dibuat atau diperbarui (dasar batas 1x per hari). User hanya membaca miliknya |
+
+**Tambahan untuk Tujuan (disetujui user 2026-11-29, GOAL).** Semua punya `user_id` dengan ON DELETE CASCADE dari `auth.users` dan RLS `user_id = auth.uid()` untuk membaca. Tabel bertanda (server) hanya ditulis service role.
+
+| Tabel | Kolom | Constraint |
+| --- | --- | --- |
+| goals | id uuid, user_id, title text, why text, target_month date, achieved_at timestamptz, archived_at timestamptz, created_at, updated_at | title 1 sampai 120; why maksimal 300; target_month tanggal 1 atau null; aktif = `archived_at` kosong, seperti kebiasaan; `achieved_at` diisi trigger saat semua langkah selesai. User hanya membaca; semua tulisan lewat server. Trigger menolak insert atau aktivasi yang membuat jumlah tujuan aktif melewati batas plan (GOAL-9) |
+| goal_steps (server) | id uuid, goal_id, user_id, position smallint, title text, target_count smallint, current_count smallint, done_at timestamptz, created_at, updated_at | ON DELETE CASCADE dari `goals`; title 1 sampai 120; target_count null atau 2 sampai 999; current_count 0 sampai target_count (selalu 0 untuk langkah centang); `done_at` terisi saat langkah selesai (langkah berhitungan: diatur trigger); position 1 sampai 10 dan UNIQUE (goal_id, position), jadi paling banyak 10 langkah |
+| goal_days (server) | id uuid, user_id, goal_id, date, evidence text, suggestions jsonb, created_at, updated_at | ON DELETE CASCADE dari `goals`; UNIQUE (goal_id, date); `date` = tanggal lokal user; evidence 1 sampai 120; suggestions = array `{step_id, to_count, applied_at}` yang sudah diperiksa kode; ditulis server setelah analisa dan saat ditandai (GOAL-6) |
+| habits (kolom baru) | goal_id uuid | null; FK ke `goals` ON DELETE SET NULL (GOAL-8) |
 
 **Tambahan untuk ASK (usulan).** Dua tabel ini menambah data baru yang disimpan, jadi baru dibuat setelah user menyetujuinya (§11). Keduanya punya `user_id` dan RLS `user_id = auth.uid()`.
 
@@ -425,4 +454,6 @@ Tugas yang bergantung pada hal ini harus berhenti dan ditulis di `TASKS.md` bagi
 - [x] Rate limit dan tabel `rate_limits` (2026-11-15), dengan syarat tidak mengganggu pemakaian normal (RATE-1 sampai RATE-3)
 - [x] Dari e-statement (EXP-9, 2026-11-22): file dibaca di HP dan tidak disimpan; PDF, CSV, dan Excel (SheetJS sebagai dependency baru); Premium saja
 - [x] Analisa uang (EXP-10, 2026-11-22): layar Analisa sendiri (arah C); angka dan catatan transaksi dikirim ke AI; hasil disimpan per bulan di `money_analyses`; analisa AI Premium saja, grafik untuk semua
+- [x] Tujuan (GOAL, 2026-11-29): big idea dengan langkah; persen dihitung kode dari langkah, AI hanya mengusulkan kemajuan yang ditandai user; tampilan arah B plus blok tujuan dari arah A di lembaran analisa; label menu tetap "Kebiasaan"
+- [x] GOAL (2026-11-29): tujuan aktif gratis 1, premium 5; "Bantu susun langkahnya" tanpa kuota harian sendiri (cukup RATE-1 dan batas token bulanan); tidak ada kalimat tambahan tentang tujuan di kebijakan privasi (keputusan user: "jangan ada ini"); balasan WhatsApp tidak menyebut tujuan, usulan langkah hanya ditandai di web
 - [x] Ruang baca (READ, 2026-11-17): di menu Belajar; format PDF, EPUB, DOCX, TXT; tata letak asli penerbit lewat foliate-js dengan pilihan Gulir atau Geser, geser tanpa tombol, dan mode layar penuh; mode malam ikut Satu Persen, mode siang warna asli; tersambung ke Belajar lewat "Jadikan materi"; batas ikut pola Belajar (free 1 buku per akun, premium total 2 GB, 50 MB per file); salinan di browser boleh dan dihapus saat keluar; dikerjakan sebelum launch

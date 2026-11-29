@@ -8,8 +8,10 @@ import {
   ScribbleUnderline,
   StickyNote,
 } from "@/components/notebook";
+import type { TodayGoal } from "@/lib/goals/data";
 import { deltaFigure, deltaSentenceParts } from "@/lib/score-delta";
 import { cn } from "@/lib/utils";
+import { GoalBlock } from "./goal-block";
 
 /** What the screen needs, which is all the endpoint returns. */
 export type SummaryResult = {
@@ -22,6 +24,8 @@ export type SummaryResult = {
   delta: number | null;
   comparedTo: string | null;
   scoreReason: string;
+  /** The goals this day moved (GOAL-6); empty when none did. */
+  goals: TodayGoal[];
 };
 
 /** One day of the week strip, oldest first and today last; `score` is null for a day without an analysis. */
@@ -39,6 +43,7 @@ export type WeekDay = { date: string; label: string; score: number | null };
  *   so a fresh analysis shows without a reload. Heights follow the score but
  *   no number is printed, so the strip is decoration for screen readers;
  * - the reason for the score, always visible (SCORE-3);
+ * - "Tujuanmu hari ini" when the day moved a goal (GOAL-6, DESIGN.md §17.4);
  * - the analysis and the two lists on the ruled lines, ticked and circled in pen;
  * - "Untuk besok" on a sticky note, without an underline until the AI can mark
  *   the phrase (§14.8).
@@ -74,6 +79,11 @@ export function SummaryResultView({ result, week }: { result: SummaryResult; wee
 
       {/* SCORE-3: the reason sits right under the score and is always visible. */}
       <p className="mt-4 text-base text-text">{result.scoreReason}</p>
+
+      <GoalBlock
+        key={result.goals.map((goal) => `${goal.dayId}:${goal.evidence}`).join("|")}
+        goals={result.goals}
+      />
 
       <div
         className={cn(

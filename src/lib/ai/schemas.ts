@@ -13,6 +13,23 @@ export const dailySummarySchema = z.object({
   score_reason: z.string().trim().min(1),
   risk_flag: z.boolean(),
   language: z.enum(["id", "en", "mixed"]),
+  /**
+   * The goals the entry moved (GOAL-5). Only the shape is strict here; which
+   * goal, step, number, and evidence may stay is decided by `checkGoalReadings`
+   * (src/lib/goals/progress.ts), so one wrong item is dropped instead of failing
+   * the whole analysis. Absent counts as none.
+   */
+  goals: z
+    .array(
+      z.object({
+        goal: z.string().trim().max(10),
+        evidence: z.string().trim().max(300),
+        // zod 4 numbers already refuse Infinity and NaN.
+        steps: z.array(z.object({ step: z.string().trim().max(12), to: z.number() })).max(10).default([]),
+      }),
+    )
+    .max(10)
+    .default([]),
 });
 
 export type DailySummary = z.infer<typeof dailySummarySchema>;
@@ -351,4 +368,64 @@ export function parseTokenUsage(raw: unknown): ReportedUsage | null {
     completionTokens: parsed.data.completion_tokens,
     costUsd: parsed.data.cost ?? null,
   };
+}
+
+/**
+ * Tujuan: the steps "Bantu susun langkahnya" drafts (PRD.md GOAL-3). The titles
+ * must fit the step rule (GOAL-2) or the answer is retried; a count outside 2 to
+ * 999 makes a checked step instead of failing the whole draft.
+ */
+export const goalStepsDraftSchema = z.object({
+  steps: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(120),
+        // zod 4 numbers already refuse Infinity and NaN.
+        count: z.number().nullable(),
+      }),
+    )
+    .min(3)
+    .max(7),
+});
+
+export type GoalStepDraft = { title: string; targetCount: number | null };
+
+/**
+ * Units that make a number a measure of one go ("Lari 5 km", "Latihan 30 menit")
+ * or a rate ("3 kali seminggu"), never a total to count up to. Found 2026-11-29
+ * with the real model: it kept turning "Lari 5 km tanpa berhenti" into a count
+ * of 5 even when the prompt named that very example, so code decides.
+ */
+const MEASURE_AFTER_NUMBER =
+  /^\s*(km|kilometer|m\b|meter|mil|miles?|menit|min\b|minutes?|jam|hours?|detik|seconds?|kg|kilo|gram|lbs?|pounds?|liter|halaman per|kali (se|per|dalam se)?(hari|minggu|bulan)|x (se|per)?(hari|minggu|bulan)|times? (a|per) (day|week|month))/i;
+
+function countIsMeasure(title: string, count: number): boolean {
+  const pattern = new RegExp(`(^|[^\\d])${count}(?!\\d)`, "g");
+
+  for (const match of title.matchAll(pattern)) {
+    const after = title.slice((match.index ?? 0) + match[0].length);
+
+    if (MEASURE_AFTER_NUMBER.test(after)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function parseGoalStepsDraft(raw: string): GoalStepDraft[] {
+  const parsed = goalStepsDraftSchema.safeParse(extractJsonObject(raw));
+
+  if (!parsed.success) {
+    throw new Error(describeIssues(parsed.error, "goal steps"));
+  }
+
+  return parsed.data.steps.map((step) => {
+    const title = step.title.replace(/\.$/, "");
+    const count = step.count;
+    const usable =
+      count !== null && Number.isInteger(count) && count >= 2 && count <= 999 && !countIsMeasure(title, count);
+
+    return { title, targetCount: usable ? count : null };
+  });
 }
