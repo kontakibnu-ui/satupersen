@@ -6,6 +6,8 @@ import {
   localStackIsRunning,
   readRows,
   seedBudget,
+  seedDebt,
+  seedDebtPayment,
   seedEntry,
   seedExpense,
   seedHabit,
@@ -46,6 +48,8 @@ async function fullUser(page: Page, label: string): Promise<TestUser> {
   await seedExpense(user, today, 25000, "makan", `catatan ${label}`);
   await setPlan(user, "premium");
   await seedBudget(user, `${today.slice(0, 7)}-01`, 1000000);
+  const debt = await seedDebt(user, { direction: "lent", personName: `Teman ${label}`, amount: 300000, date: today });
+  await seedDebtPayment(user, debt, 100000, today);
   await seedSummary(user, today, { summary: `Ringkasan ${label}`, score: 70, score_reason: "alasan" });
   await seedReport(user, "weekly", "2026-10-26", "2026-11-01", { status: "done", trend: `Tren ${label}` });
   await seedWhatsAppLink(user, `628${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`);
@@ -65,6 +69,8 @@ const OWNED_TABLES: [string, string][] = [
   ["reports", "user_id"],
   ["whatsapp_links", "user_id"],
   ["ai_usage", "user_id"],
+  ["debts", "user_id"],
+  ["debt_payments", "user_id"],
 ];
 
 test("export: semua data milik sendiri dalam satu berkas JSON, tanpa data orang lain (PRD §7)", async ({ page }) => {
@@ -88,7 +94,18 @@ test("export: semua data milik sendiri dalam satu berkas JSON, tanpa data orang 
   expect(data.entries).toEqual([expect.objectContaining({ date: today, content: "Catatan rahasia pemilik" })]);
   expect(data.habits).toEqual([expect.objectContaining({ name: "Kebiasaan pemilik", identity: "Aku orang yang konsisten" })]);
   expect(data.habit_logs).toEqual([expect.objectContaining({ date: today })]);
-  expect(data.expenses).toEqual([expect.objectContaining({ amount: 25000, category: "makan" })]);
+  expect(data.expenses).toHaveLength(3);
+  expect(data.expenses).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ amount: 25000, category: "makan" }),
+      expect.objectContaining({ amount: 300000, category: "dipinjamkan", note: null }),
+      expect.objectContaining({ amount: 100000, category: "pinjaman_kembali", note: null }),
+    ]),
+  );
+  expect(data.debts).toEqual([
+    expect.objectContaining({ direction: "lent", person_name: "Teman pemilik", amount: 300000, settled_on: null }),
+  ]);
+  expect(data.debt_payments).toEqual([expect.objectContaining({ debt_id: data.debts[0].id, amount: 100000, date: today })]);
   expect(data.budgets).toEqual([expect.objectContaining({ amount: 1000000 })]);
   expect(data.daily_summaries).toEqual([expect.objectContaining({ summary: "Ringkasan pemilik", score: 70 })]);
   expect(data.reports).toEqual([expect.objectContaining({ type: "weekly" })]);

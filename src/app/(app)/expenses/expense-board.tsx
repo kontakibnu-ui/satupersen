@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRightLeft,
   Banknote,
   Briefcase,
   Bus,
@@ -40,6 +41,7 @@ import {
   earliestEntryDate,
   isAllowedEntryDate,
   isCategoryOf,
+  isLoanCategory,
   MAX_NOTE_LENGTH,
   netOf,
   parseAmount,
@@ -52,6 +54,7 @@ import { STATEMENT_ACCEPT } from "@/lib/statement";
 import { cn } from "@/lib/utils";
 import { addExpense, clearBudget, deleteExpense, readReceiptText, setBudget, updateExpense } from "./actions";
 import { FilePicker } from "./file-picker";
+import { AmountField, CHOICE_CHIP_CLASS, SEGMENT_CLASS } from "./money-fields";
 import { MoneyChart, type MonthBar } from "./money-chart";
 import { readImageText, type ReadStage } from "./read-image-text";
 import { StatementImport, StatementPremium, type StatementSaved } from "./statement-import";
@@ -62,6 +65,8 @@ export type ExpenseItem = {
   amount: number;
   category: string;
   note: string | null;
+  /** A row Hutang & piutang wrote (EXP-11): its debt and the person's name. */
+  loan: { debtId: string; personName: string } | null;
 };
 /** `net` is the day's money in minus money out. */
 export type DayGroup = { date: string; label: string; net: number; items: ExpenseItem[] };
@@ -137,6 +142,7 @@ export function ExpenseBoard({
   groups,
   today,
   analysis,
+  debtLines,
 }: {
   monthLabel: string;
   previousMonth: string;
@@ -153,6 +159,8 @@ export function ExpenseBoard({
   today: string;
   /** The row to the Analisa screen (EXP-10), when the month has money out. */
   analysis: { title: string; fact: string; href: string } | null;
+  /** The lines of the Hutang & piutang card (EXP-11, DESIGN.md §18.1). */
+  debtLines: string[];
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -330,10 +338,7 @@ export function ExpenseBoard({
 
           {analysis ? (
             // DESIGN.md §16.2 (arah C): one plain card row, like the Akun menu, to the Analisa screen.
-            <Link
-              href={analysis.href}
-              className="mt-6 flex min-h-15 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-2.5 transition-colors duration-200 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
+            <Link href={analysis.href} className={cn(CARD_ROW_CLASS, "mt-6")}>
               <IconBadge icon={ChartLine} />
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-semibold text-text">{analysis.title}</span>
@@ -342,6 +347,20 @@ export function ExpenseBoard({
               <ChevronRight aria-hidden="true" size={18} strokeWidth={1.6} className="shrink-0 text-text-muted" />
             </Link>
           ) : null}
+
+          {/* DESIGN.md §18.1 (arah B): the same plain card row, to Hutang & piutang. */}
+          <Link href="/expenses/debts" className={cn(CARD_ROW_CLASS, analysis ? "mt-3" : "mt-6")}>
+            <IconBadge icon={ArrowRightLeft} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold text-text">Hutang &amp; piutang</span>
+              {debtLines.map((line) => (
+                <span key={line} className="block truncate text-sm text-text-muted tabular-nums">
+                  {line}
+                </span>
+              ))}
+            </span>
+            <ChevronRight aria-hidden="true" size={18} strokeWidth={1.6} className="shrink-0 text-text-muted" />
+          </Link>
 
           {hasHistory ? (
             <Card as="section" aria-label="Perkembangan uang" className="mt-6">
@@ -388,12 +407,16 @@ export function ExpenseBoard({
                     {group.items.map((item) => {
                       const look = lookFor(item.type, item.category);
 
+                      if (isLoanCategory(item.category)) {
+                        return <LoanRow key={item.id} item={item} />;
+                      }
+
                       return (
                         <li key={item.id} className="border-b border-rule">
                           <button
                             type="button"
                             onClick={() => setEditing({ kind: "edit", item })}
-                            className="flex min-h-14 w-full items-center gap-3.5 py-2 text-left text-base text-text transition-colors duration-200 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            className={ENTRY_ROW_CLASS}
                           >
                             <IconBadge icon={look.icon} />
                             <span className="min-w-0 flex-1">
@@ -470,6 +493,48 @@ export function ExpenseBoard({
         ) : null}
       </Sheet>
     </>
+  );
+}
+
+/** A row of the cash book that ends in a card to another screen (Analisa, Hutang & piutang). */
+const CARD_ROW_CLASS =
+  "flex min-h-15 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-2.5 transition-colors duration-200 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+const ENTRY_ROW_CLASS =
+  "flex min-h-14 w-full items-center gap-3.5 py-2 text-left text-base text-text transition-colors duration-200 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+/**
+ * A row Hutang & piutang wrote (DESIGN.md §18.1): the person's name over the
+ * category, opening its debt. It is changed or deleted only there, so the debt
+ * and the cash book keep the same amounts.
+ */
+function LoanRow({ item }: { item: ExpenseItem }) {
+  const content = (
+    <>
+      <IconBadge icon={ArrowRightLeft} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{item.loan?.personName ?? categoryLabel(item.category, item.type)}</span>
+        {item.loan ? (
+          <span className="block truncate text-sm text-text-muted">{categoryLabel(item.category, item.type)}</span>
+        ) : null}
+      </span>
+      <span className="shrink-0 tabular-nums">
+        {item.type === "income" ? "+" : ""}
+        {formatRupiah(item.amount)}
+      </span>
+    </>
+  );
+
+  return (
+    <li className="border-b border-rule">
+      {item.loan ? (
+        <Link href={`/expenses/debts/${item.loan.debtId}`} className={ENTRY_ROW_CLASS}>
+          {content}
+        </Link>
+      ) : (
+        <div className="flex min-h-14 w-full items-center gap-3.5 py-2 text-base text-text">{content}</div>
+      )}
+    </li>
   );
 }
 
@@ -684,47 +749,6 @@ function ComparisonLines({
     </>
   );
 }
-
-/** "Rp" prefix, a numeric keypad on phones, and the thousands dots added while typing. */
-function AmountField({
-  value,
-  onChange,
-  label,
-}: {
-  value: string;
-  onChange: (digits: string) => void;
-  label: string;
-}) {
-  const shown = value === "" ? "" : new Intl.NumberFormat("id-ID").format(Number(value));
-
-  return (
-    <label className="block text-sm font-semibold text-text">
-      {label}
-      <span className="mt-1.5 flex min-h-16 items-center gap-2 rounded-xl border border-control bg-surface px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
-        <span aria-hidden="true" className="text-sm font-bold text-text-muted">
-          Rp
-        </span>
-        <input
-          data-autofocus
-          inputMode="numeric"
-          autoComplete="off"
-          value={shown}
-          onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 10))}
-          placeholder="0"
-          className="min-h-14 w-full min-w-0 bg-transparent font-heading text-[28px] font-bold text-primary tabular-nums placeholder:text-text-muted focus:outline-none"
-        />
-      </span>
-    </label>
-  );
-}
-
-/** A choice drawn as a pill: the categories, and the type of a screenshot entry. */
-const CHOICE_CHIP_CLASS =
-  "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-control bg-transparent px-3.5 text-sm text-text transition-colors duration-200 ease-out has-checked:border-primary has-checked:bg-primary-soft has-checked:font-bold has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary";
-
-/** One half of the type switch at the top of a new entry (DESIGN.md §6 "Kontrol segmen"). */
-const SEGMENT_CLASS =
-  "flex min-h-11 cursor-pointer items-center justify-center rounded-full text-sm text-text-muted transition-colors duration-200 ease-out has-checked:bg-surface has-checked:font-bold has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary";
 
 /**
  * Adds or edits one entry. A new entry carries a day (EXP-8), today unless the

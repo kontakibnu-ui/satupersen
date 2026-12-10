@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { PLAN_LIMITS } from "@/config/plans";
 import { formatDayLabel, isValidTimeZone, todayKey } from "@/lib/dates";
-import { loadActiveGoals } from "@/lib/goals/data";
+import { loadActiveGoals, loadMovedDates } from "@/lib/goals/data";
 import { FREE_HABIT_LIMIT, loadActiveHabits } from "@/lib/habits";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { GoalList } from "./goal-list";
@@ -46,6 +46,13 @@ export default async function HabitsPage() {
     loadActiveGoals(supabase, userId, timeZone, date),
   ]);
 
+  // GOAL-12: the days behind each year's summary, read only when there are resolutions.
+  const movedDates = await loadMovedDates(
+    supabase,
+    userId,
+    goals.filter((goal) => goal.resolutionYear !== null).map((goal) => goal.id),
+  );
+
   // A new key hands the manager fresh habits after one is added, renamed, or archived.
   const habitsKey = habits.map((habit) => `${habit.id}:${habit.name}:${habit.identity ?? ""}`).join("|");
 
@@ -53,7 +60,12 @@ export default async function HabitsPage() {
     <main className="py-6 md:py-10">
       <PageHeader eyebrow={formatDayLabel(date)} title="Tujuan & Kebiasaan" description="Tujuan besar, langkah kecil tiap hari." />
 
-      <GoalList goals={goals} limit={PLAN_LIMITS[plan].activeGoals} plan={plan} />
+      <GoalList
+        goals={goals}
+        movedDates={Object.fromEntries(movedDates)}
+        limit={PLAN_LIMITS[plan].activeGoals}
+        plan={plan}
+      />
 
       <HabitManager
         key={habitsKey}

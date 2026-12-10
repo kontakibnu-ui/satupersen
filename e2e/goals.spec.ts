@@ -33,6 +33,8 @@ import {
  */
 
 const today = jakartaToday();
+/** The year a new resolution is for today (GOAL-12): next year from 1 December. */
+const resolutionYear = Number(today.slice(0, 4)) + (today.slice(5, 7) === "12" ? 1 : 0);
 let stackUp = false;
 const created: TestUser[] = [];
 
@@ -161,6 +163,53 @@ test("Batas tujuan: gratis 1, premium bisa menambah (GOAL-9)", async ({ page }) 
   await expect(page.getByRole("link", { name: "Tujuan baru" })).toBeVisible();
 });
 
+test("Resolusi tahunan: dibuat dari form, dikelompokkan per tahun dengan ringkasannya, bisa dilepas (GOAL-12)", async ({
+  page,
+}) => {
+  test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
+  const user = await newUser("tujuan-resolusi");
+  await setPlan(user, "premium");
+  await seedGoal(user, "Rapikan kamar kos", [{ title: "Buang barang tak terpakai" }]);
+  await openAs(page, user, "/habits/goals/new");
+
+  await page.getByLabel("Tujuanmu").fill("Lari 10K tanpa berhenti");
+  await page.getByLabel("Langkah 1", { exact: true }).fill("Lari 3 kali seminggu");
+  await page.getByLabel("Target waktu").fill(`${resolutionYear}-03`);
+  await page.getByRole("checkbox", { name: `Jadikan resolusi ${resolutionYear}` }).check();
+  await expect(page.getByText(`Target Desember ${resolutionYear}`)).toBeVisible();
+  await expect(page.getByLabel("Target waktu")).toHaveCount(0);
+  await page.getByRole("button", { name: "Simpan tujuan" }).click();
+
+  await expect(page).toHaveURL(/\/habits\/goals\/[0-9a-f-]{36}$/);
+  const goalId = page.url().split("/").pop() as string;
+  await expect(page.getByText(`Resolusi ${resolutionYear}, sejak`)).toBeVisible();
+  expect(await readRows("goals", `select=resolution_year,target_month&id=eq.${goalId}`)).toEqual([
+    { resolution_year: resolutionYear, target_month: `${resolutionYear}-12-01` },
+  ]);
+
+  await page.goto("/habits");
+  await expect(page.getByRole("heading", { level: 3, name: `Resolusi ${resolutionYear}` })).toBeVisible();
+  await expect(page.getByText("Belum tercapai, belum ada hari bergerak")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Tujuan lain" })).toBeVisible();
+
+  // A day the analysis saw it move counts in the year's sentence.
+  await seedGoalDay(user, goalId, today, "Lari pagi 3 km tanpa berhenti.");
+  await page.reload();
+  await expect(page.getByText("Belum tercapai, 1 hari bergerak")).toBeVisible();
+
+  // The edit form keeps it a resolution; letting it go makes it a plain goal again.
+  await page.goto(`/habits/goals/${goalId}/edit`);
+  const choice = page.getByRole("checkbox", { name: `Jadikan resolusi ${resolutionYear}` });
+  await expect(choice).toBeChecked();
+  await choice.uncheck();
+  await expect(page.getByLabel("Target waktu")).toHaveValue("");
+  await page.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/habits/goals/${goalId}$`));
+  await page.goto("/habits");
+  await expect(page.getByRole("heading", { name: `Resolusi ${resolutionYear}` })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tujuan lain" })).toHaveCount(0);
+});
+
 test("Hari Ini: Tandai menaikkan langkah dan persen, dan bertahan setelah muat ulang (GOAL-6)", async ({ page }) => {
   test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
   const user = await newUser("tujuan-tandai");
@@ -243,6 +292,8 @@ test("Kebiasaan pendukung: dikaitkan dari halaman tujuan (GOAL-8)", async ({ pag
 let shown: TestUser | undefined;
 let blank: TestUser | undefined;
 let shownGoal = "";
+let resolute: TestUser | undefined;
+let resoluteGoal = "";
 
 test.describe("tata letak Tujuan", () => {
   test.beforeAll(async () => {
@@ -260,11 +311,21 @@ test.describe("tata letak Tujuan", () => {
       { stepId: stepIds[2], toCount: 9 },
     ]);
     await seedGoalDay(shown, goalId, daysBefore(today, 2), "Latihan auto layout di Figma 40 menit.");
+
+    resolute = await newUser("tujuan-resolusi-tampil");
+    await setPlan(resolute, "premium");
+    const reading = await seedGoal(resolute, "Baca 12 buku setahun", [{ title: "Buku", targetCount: 12 }], null, resolutionYear);
+    resoluteGoal = reading.goalId;
+    await seedGoal(resolute, "Lari 10K tanpa berhenti", [{ title: "Lari 3 kali seminggu" }], null, resolutionYear);
+    await seedGoal(resolute, "Rapikan kamar kos", [{ title: "Buang barang tak terpakai" }]);
+    await seedGoalDay(resolute, reading.goalId, today, "Selesai membaca buku kedua.");
   });
 
   const scenarios = [
     { name: "kebiasaan-dengan-tujuan", user: () => shown, path: () => "/habits" },
     { name: "kebiasaan-tanpa-tujuan", user: () => blank, path: () => "/habits" },
+    { name: "kebiasaan-dengan-resolusi", user: () => resolute, path: () => "/habits" },
+    { name: "ubah-resolusi", user: () => resolute, path: () => `/habits/goals/${resoluteGoal}/edit` },
     { name: "tujuan-baru", user: () => blank, path: () => "/habits/goals/new" },
     { name: "halaman-tujuan", user: () => shown, path: () => `/habits/goals/${shownGoal}` },
     { name: "ubah-tujuan", user: () => shown, path: () => `/habits/goals/${shownGoal}/edit` },

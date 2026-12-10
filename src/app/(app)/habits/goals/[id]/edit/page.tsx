@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { isValidTimeZone, todayKey } from "@/lib/dates";
 import { loadGoal } from "@/lib/goals/data";
+import { resolutionYearFor } from "@/lib/goals/resolution";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { GoalForm } from "../../goal-form";
 
@@ -61,11 +62,14 @@ export default async function EditGoalPage({ params }: { params: Promise<{ id: s
 
       <GoalForm
         minMonth={today.slice(0, 7)}
+        resolutionYear={resolutionYearFor(today)}
         goal={{
           id: goal.id,
           title: goal.title,
           why: goal.why ?? "",
-          targetMonth: goal.targetMonth ? goal.targetMonth.slice(0, 7) : "",
+          // A resolution's December is not a month the user picked; letting it go leaves no target.
+          targetMonth: goal.targetMonth && goal.resolutionYear === null ? goal.targetMonth.slice(0, 7) : "",
+          resolutionYear: goal.resolutionYear,
           steps: goal.steps.map((step) => ({ id: step.id, title: step.title, targetCount: step.targetCount })),
         }}
       />

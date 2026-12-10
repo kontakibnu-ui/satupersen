@@ -30,6 +30,8 @@ export type GoalFormValues = {
   why: string;
   /** "2027-06" or "". */
   targetMonth: string;
+  /** The year it is a resolution for, or null for a plain goal (GOAL-12). */
+  resolutionYear: number | null;
   steps: { id: string; title: string; targetCount: number | null }[];
 };
 
@@ -38,9 +40,20 @@ export type GoalFormValues = {
  * writes about the goal sits on ruled paper like every other piece of their
  * own writing; the steps are plain rows with a count column. Checked here for a
  * quick answer and again by the server, which is what refuses. A step whose
- * text is emptied is removed on saving.
+ * text is emptied is removed on saving. "Jadikan resolusi" (GOAL-12, DESIGN.md
+ * §17.6) shows the year the server will use: the goal's own year once it is a
+ * resolution, otherwise the year offered from the user's local day.
  */
-export function GoalForm({ goal, minMonth }: { goal?: GoalFormValues; minMonth: string }) {
+export function GoalForm({
+  goal,
+  minMonth,
+  resolutionYear,
+}: {
+  goal?: GoalFormValues;
+  minMonth: string;
+  /** The year a new resolution is for, from the user's local day. */
+  resolutionYear: number;
+}) {
   const router = useRouter();
   // Keys for rows added later; the first rows take 0 to 9 from their place.
   const nextKey = useRef(STEPS_MAX);
@@ -49,6 +62,8 @@ export function GoalForm({ goal, minMonth }: { goal?: GoalFormValues; minMonth: 
   const [title, setTitle] = useState(goal?.title ?? "");
   const [why, setWhy] = useState(goal?.why ?? "");
   const [targetMonth, setTargetMonth] = useState(goal?.targetMonth ?? "");
+  const [resolution, setResolution] = useState(goal ? goal.resolutionYear !== null : false);
+  const year = goal?.resolutionYear ?? resolutionYear;
   const [steps, setSteps] = useState<StepDraft[]>(() =>
     goal && goal.steps.length > 0
       ? goal.steps.map((step, index) => ({
@@ -139,7 +154,7 @@ export function GoalForm({ goal, minMonth }: { goal?: GoalFormValues; minMonth: 
     setMessage(undefined);
 
     const result = await callAction(() =>
-      saveGoal({ id: goal?.id ?? null, title, why, targetMonth, steps: counted }),
+      saveGoal({ id: goal?.id ?? null, title, why, targetMonth: resolution ? "" : targetMonth, resolution, steps: counted }),
     );
 
     if (!result.ok) {
@@ -180,18 +195,34 @@ export function GoalForm({ goal, minMonth }: { goal?: GoalFormValues; minMonth: 
           />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <label htmlFor="goal-target" className="text-sm font-semibold text-text">
-            Target waktu <span className="font-normal text-text-muted">(boleh kosong)</span>
+        <div className="flex flex-col gap-3">
+          <label className="flex min-h-14 cursor-pointer items-center gap-3.5 border-b border-rule py-2">
+            <input
+              type="checkbox"
+              checked={resolution}
+              onChange={(event) => setResolution(event.target.checked)}
+              className="size-[22px] shrink-0 cursor-pointer accent-primary"
+            />
+            <span className="min-w-0 flex-1 text-base text-text">Jadikan resolusi {year}</span>
           </label>
-          <Input
-            id="goal-target"
-            type="month"
-            min={minMonth}
-            value={targetMonth}
-            onChange={(event) => setTargetMonth(event.target.value)}
-            className="sm:max-w-60"
-          />
+
+          {resolution ? (
+            <p className="text-sm text-text-muted">Target Desember {year}</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="goal-target" className="text-sm font-semibold text-text">
+                Target waktu <span className="font-normal text-text-muted">(boleh kosong)</span>
+              </label>
+              <Input
+                id="goal-target"
+                type="month"
+                min={minMonth}
+                value={targetMonth}
+                onChange={(event) => setTargetMonth(event.target.value)}
+                className="sm:max-w-60"
+              />
+            </div>
+          )}
         </div>
 
         <fieldset>

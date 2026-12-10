@@ -472,6 +472,8 @@ export async function seedGoal(
   title: string,
   steps: { title: string; targetCount?: number | null }[],
   why: string | null = null,
+  /** A resolution for this year (GOAL-12); the database sets its December target. */
+  resolutionYear: number | null = null,
 ): Promise<{ goalId: string; stepIds: string[] }> {
   const response = await fetch(`${url}/rest/v1/rpc/save_goal`, {
     method: "POST",
@@ -483,6 +485,7 @@ export async function seedGoal(
       p_why: why,
       p_target_month: null,
       p_steps: steps.map((step) => ({ id: null, title: step.title, target_count: step.targetCount ?? null })),
+      p_resolution_year: resolutionYear,
     }),
   });
 
@@ -519,5 +522,57 @@ export async function seedGoalDay(
         suggestions: suggestions.map((item) => ({ step_id: item.stepId, to_count: item.toCount })),
       },
     ],
+  });
+}
+
+/** A debt made through the same database function the server uses (EXP-11). The account must be premium. */
+export async function seedDebt(
+  user: TestUser,
+  debt: {
+    direction: "lent" | "borrowed";
+    personName: string;
+    amount: number;
+    date: string;
+    dueDate?: string | null;
+    note?: string | null;
+    record?: boolean;
+  },
+): Promise<string> {
+  const response = await fetch(`${url}/rest/v1/rpc/create_debt`, {
+    method: "POST",
+    headers: serviceHeaders(),
+    body: JSON.stringify({
+      p_user: user.id,
+      p_direction: debt.direction,
+      p_person: debt.personName,
+      p_amount: debt.amount,
+      p_date: debt.date,
+      p_due: debt.dueDate ?? null,
+      p_note: debt.note ?? null,
+      p_record: debt.record ?? true,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Seeding a debt failed with ${response.status}`);
+  }
+
+  return (await response.json()) as string;
+}
+
+/** One payment on a debt, through the server's database function (EXP-11). */
+export async function seedDebtPayment(
+  user: TestUser,
+  debtId: string,
+  amount: number,
+  date: string,
+  record = true,
+): Promise<void> {
+  await rest("rpc/add_debt_payment", "POST", {
+    p_user: user.id,
+    p_debt: debtId,
+    p_amount: amount,
+    p_date: date,
+    p_record: record,
   });
 }

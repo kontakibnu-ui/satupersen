@@ -194,6 +194,36 @@ describe("analysisPromptInput (yang dikirim ke AI, EXP-10)", () => {
 
     expect(input).toMatchObject({ running: false, throughLabel: "31 Oktober", expense: 817_777, estimate: null });
   });
+
+  it("passes open loans as totals only, and none when nothing is open (EXP-11)", () => {
+    const loans = { lent: 450_000, lentCount: 2, borrowed: 0, borrowedCount: 0 };
+
+    expect(analysisPromptInput({ entries, month: "2026-11", today: "2026-11-22", budget: null, loans }).loans).toEqual(loans);
+    expect(
+      analysisPromptInput({
+        entries,
+        month: "2026-11",
+        today: "2026-11-22",
+        budget: null,
+        loans: { lent: 0, lentCount: 0, borrowed: 0, borrowedCount: 0 },
+      }).loans,
+    ).toBeNull();
+    expect(analysisPromptInput({ entries, month: "2026-11", today: "2026-11-22", budget: null }).loans).toBeNull();
+  });
+
+  it("names a loan row by its category and never by a person (EXP-11)", () => {
+    const input = analysisPromptInput({
+      entries: [{ date: "2026-11-12", type: "expense", amount: 500_000, category: "dipinjamkan", note: null }],
+      month: "2026-11",
+      today: "2026-11-22",
+      budget: null,
+    });
+
+    expect(input.transactions).toEqual([
+      { date: "2026-11-12", type: "expense", category: "Dipinjamkan", amount: 500_000, note: "" },
+    ]);
+    expect(input.categories[0]).toMatchObject({ label: "Dipinjamkan", amount: 500_000 });
+  });
 });
 
 describe("previousMonthOf and readThroughDay", () => {

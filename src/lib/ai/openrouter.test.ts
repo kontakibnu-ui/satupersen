@@ -396,6 +396,7 @@ describe("writeMoneyAnalysis (EXP-10)", () => {
     weekdays: [],
     budget: null,
     estimate: null,
+    loans: null,
     transactions: [{ date: "2026-11-22", type: "expense" as const, category: "Makan", amount: 25_000, note: "Kopi" }],
   };
 

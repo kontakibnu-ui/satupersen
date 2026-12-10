@@ -8,7 +8,9 @@ import {
   isValidTimeZone,
   todayKey,
 } from "@/lib/dates";
-import { compareMonths, monthsEndingAt, monthTotals } from "@/lib/expenses";
+import { debtCardLines, debtTotals } from "@/lib/debts";
+import { hasAnyDebt, loadDebts, loadLoanLinks } from "@/lib/debts-data";
+import { compareMonths, isLoanCategory, monthsEndingAt, monthTotals } from "@/lib/expenses";
 import { loadEffectiveBudget, loadMonthExpenses, loadMoneyRows } from "@/lib/money";
 import { categoryShares, topCategoryFact } from "@/lib/money-analysis";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -69,11 +71,23 @@ export default async function ExpensesPage({
 
   const chartMonths = monthsEndingAt(month, CHART_MONTHS);
 
-  const [expenses, budget, history] = await Promise.all([
+  const [expenses, budget, history, openDebts] = await Promise.all([
     loadMonthExpenses(supabase, userId, monthStart),
     isPremium ? loadEffectiveBudget(supabase, userId, monthStart) : Promise.resolve(null),
     loadMoneyRows(supabase, userId, `${chartMonths[0]}-01`, endOfMonthKey(monthStart)),
+    loadDebts(supabase, userId, { openOnly: true }),
   ]);
+
+  // EXP-11: the rows Hutang & piutang wrote show the person's name and open their debt.
+  const [loanLinks, anyDebt] = await Promise.all([
+    loadLoanLinks(
+      supabase,
+      userId,
+      expenses.filter((expense) => isLoanCategory(expense.category)).map((expense) => expense.id),
+    ),
+    openDebts.length > 0 ? Promise.resolve(true) : hasAnyDebt(supabase, userId),
+  ]);
+  const owed = debtTotals(openDebts);
 
   const totals = monthTotals(expenses, month);
   const previousMonth = chartMonths[CHART_MONTHS - 2];
@@ -115,6 +129,7 @@ export default async function ExpensesPage({
       amount: expense.amount,
       category: expense.category,
       note: expense.note,
+      loan: loanLinks.get(expense.id) ?? null,
     });
     byDay.set(expense.date, group);
   }
@@ -146,6 +161,12 @@ export default async function ExpensesPage({
         groups={[...byDay.values()]}
         today={today}
         analysis={analysis}
+        debtLines={debtCardLines({
+          lent: owed.lent.amount,
+          borrowed: owed.borrowed.amount,
+          hasAny: anyDebt,
+          isPremium,
+        })}
       />
     </main>
   );

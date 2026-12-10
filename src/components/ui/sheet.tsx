@@ -64,7 +64,7 @@ export function Sheet({
             <h2 id={titleId} className="font-heading text-xl font-bold text-text">
               {title}
             </h2>
-            <Button variant="link" onClick={onClose}>
+            <Button variant="link" onClick={onClose} className="min-w-11">
               Tutup
             </Button>
           </div>

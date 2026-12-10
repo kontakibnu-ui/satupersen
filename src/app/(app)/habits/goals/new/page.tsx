@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { PLAN_LIMITS } from "@/config/plans";
 import { isValidTimeZone, todayKey } from "@/lib/dates";
 import { countActiveGoals } from "@/lib/goals/data";
+import { resolutionYearFor } from "@/lib/goals/resolution";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { GoalForm } from "../goal-form";
 
@@ -41,6 +42,7 @@ export default async function NewGoalPage() {
   const timeZone = profile?.timezone && isValidTimeZone(profile.timezone) ? profile.timezone : "Asia/Jakarta";
   const limit = PLAN_LIMITS[plan].activeGoals;
   const canAdd = (await countActiveGoals(supabase, userId)) < limit;
+  const today = todayKey(timeZone);
 
   return (
     <main className="py-6 md:py-10">
@@ -56,7 +58,7 @@ export default async function NewGoalPage() {
       />
 
       {canAdd ? (
-        <GoalForm minMonth={todayKey(timeZone).slice(0, 7)} />
+        <GoalForm minMonth={today.slice(0, 7)} resolutionYear={resolutionYearFor(today)} />
       ) : (
         <Card as="div" className="mt-6">
           {plan === "premium" ? (

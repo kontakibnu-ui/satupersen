@@ -77,7 +77,7 @@ const TABLES = [
   {
     key: "goals",
     table: "goals",
-    columns: "id, title, why, target_month, achieved_at, archived_at, created_at, updated_at",
+    columns: "id, title, why, target_month, resolution_year, achieved_at, archived_at, created_at, updated_at",
     order: "created_at",
   },
   {
@@ -87,6 +87,15 @@ const TABLES = [
     order: "created_at",
   },
   { key: "goal_days", table: "goal_days", columns: "goal_id, date, evidence, suggestions", order: "date" },
+  // Hutang & piutang (EXP-11). Ids are kept so payments can be matched to their
+  // debt; the cash book rows they wrote are already under expenses.
+  {
+    key: "debts",
+    table: "debts",
+    columns: "id, direction, person_name, amount, date, due_date, note, settled_on, created_at",
+    order: "created_at",
+  },
+  { key: "debt_payments", table: "debt_payments", columns: "debt_id, date, amount, created_at", order: "created_at" },
 ] as const;
 
 export async function GET() {

@@ -14,6 +14,8 @@ export type GoalView = {
   why: string | null;
   /** First day of the target month, or null. */
   targetMonth: DateKey | null;
+  /** The year it is a resolution for, or null for a plain goal (GOAL-12). */
+  resolutionYear: number | null;
   /** The user's local day the goal was made. */
   startedOn: DateKey;
   /** The user's local day every step was done, or null while one is open. */
@@ -34,6 +36,7 @@ type GoalRow = {
   title: string;
   why: string | null;
   target_month: string | null;
+  resolution_year: number | null;
   created_at: string;
   achieved_at: string | null;
 };
@@ -123,6 +126,7 @@ function toView(
     title: row.title,
     why: row.why,
     targetMonth: row.target_month,
+    resolutionYear: row.resolution_year,
     startedOn: toDateKey(new Date(row.created_at), timeZone),
     achievedOn: row.achieved_at ? toDateKey(new Date(row.achieved_at), timeZone) : null,
     steps,
@@ -152,7 +156,7 @@ export async function loadActiveGoals(
 ): Promise<GoalView[]> {
   const { data, error } = await reader
     .from("goals")
-    .select("id, title, why, target_month, created_at, achieved_at")
+    .select("id, title, why, target_month, resolution_year, created_at, achieved_at")
     .eq("user_id", userId)
     .is("archived_at", null)
     .order("created_at", { ascending: true });
@@ -201,7 +205,7 @@ export async function loadGoal(
 ): Promise<(GoalView & { archived: boolean }) | null> {
   const { data, error } = await reader
     .from("goals")
-    .select("id, title, why, target_month, created_at, achieved_at, archived_at")
+    .select("id, title, why, target_month, resolution_year, created_at, achieved_at, archived_at")
     .eq("user_id", userId)
     .eq("id", goalId)
     .maybeSingle();
@@ -237,6 +241,47 @@ export async function loadGoal(
     ),
     archived: data.archived_at !== null,
   };
+}
+
+const DAYS_PAGE = 1000;
+
+/**
+ * Every local day the analysis saw these goals move, per goal (GOAL-12: the
+ * days of a year's resolutions are counted once each). Read in pages, because a
+ * year of several resolutions can pass the API's row cap.
+ */
+export async function loadMovedDates(
+  reader: SupabaseClient,
+  userId: string,
+  goalIds: string[],
+): Promise<Map<string, DateKey[]>> {
+  const byGoal = new Map<string, DateKey[]>(goalIds.map((id) => [id, []]));
+
+  if (goalIds.length === 0) {
+    return byGoal;
+  }
+
+  for (let from = 0; ; from += DAYS_PAGE) {
+    const { data, error } = await reader
+      .from("goal_days")
+      .select("goal_id, date")
+      .eq("user_id", userId)
+      .in("goal_id", goalIds)
+      .order("id", { ascending: true })
+      .range(from, from + DAYS_PAGE - 1);
+
+    if (error) {
+      throw new Error("Jejak tujuan tidak bisa dibaca");
+    }
+
+    for (const row of (data ?? []) as { goal_id: string; date: DateKey }[]) {
+      byGoal.get(row.goal_id)?.push(row.date);
+    }
+
+    if (!data || data.length < DAYS_PAGE) {
+      return byGoal;
+    }
+  }
 }
 
 /** The active goals the daily analysis may see move: open ones only, a reached goal has nothing left to move (GOAL-5). */

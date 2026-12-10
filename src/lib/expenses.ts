@@ -33,6 +33,25 @@ export const INCOME_CATEGORIES = [
 
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number]["value"];
 
+/**
+ * EXP-11: the four categories only Hutang & piutang writes, each with the way
+ * its money goes. They are never offered in "Catat uang", never taken from a
+ * screenshot or a statement, and the database refuses them from any other writer
+ * (20261205000000_debts.sql), so the cash book and the debts always agree.
+ */
+export const LOAN_CATEGORIES = [
+  { value: "dipinjamkan", label: "Dipinjamkan", type: "expense" },
+  { value: "bayar_hutang", label: "Bayar hutang", type: "expense" },
+  { value: "pinjaman", label: "Pinjaman", type: "income" },
+  { value: "pinjaman_kembali", label: "Pinjaman kembali", type: "income" },
+] as const;
+
+export type LoanCategory = (typeof LOAN_CATEGORIES)[number]["value"];
+
+export function isLoanCategory(category: string): category is LoanCategory {
+  return LOAN_CATEGORIES.some((entry) => entry.value === category);
+}
+
 export function categoriesFor(type: EntryType): readonly { value: string; label: string }[] {
   return type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 }
@@ -74,7 +93,9 @@ export function isAllowedEntryDate(date: string, today: string): boolean {
 }
 
 export function categoryLabel(value: string, type: EntryType = "expense"): string {
-  return categoriesFor(type).find((category) => category.value === value)?.label ?? "Lainnya";
+  const loan = LOAN_CATEGORIES.find((category) => category.value === value && category.type === type);
+
+  return loan?.label ?? categoriesFor(type).find((category) => category.value === value)?.label ?? "Lainnya";
 }
 
 /** Digits only: "25.000" and "Rp 25000" both become 25000; nothing usable gives null. */

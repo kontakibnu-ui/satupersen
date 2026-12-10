@@ -7,7 +7,14 @@ import { AiConfigError, readReceipt, readStatementPart, type TokenUsage } from "
 import type { StatementReading } from "@/lib/ai/schemas";
 import { recordUsage, tokensUsedThisMonth } from "@/lib/ai/usage";
 import { startOfMonthKey, todayKey } from "@/lib/dates";
-import { ENTRY_TYPES, isAllowedEntryDate, isCategoryOf, MAX_AMOUNT, MAX_NOTE_LENGTH } from "@/lib/expenses";
+import {
+  ENTRY_TYPES,
+  isAllowedEntryDate,
+  isCategoryOf,
+  LOAN_CATEGORIES,
+  MAX_AMOUNT,
+  MAX_NOTE_LENGTH,
+} from "@/lib/expenses";
 import { rateLimitMessage, takeAiRateLimit } from "@/lib/rate-limit";
 import {
   hasReadableText,
@@ -163,6 +170,12 @@ export async function updateExpense(input: {
   return { ok: true };
 }
 
+/**
+ * A cash book row written by Hutang & piutang (EXP-11) is deleted from its debt,
+ * never from here, so the debt and the cash book keep the same amounts.
+ */
+const LOAN_CATEGORY_LIST = `(${LOAN_CATEGORIES.map((category) => category.value).join(",")})`;
+
 export async function deleteExpense(id: string): Promise<ExpenseActionResult> {
   const parsedId = idSchema.safeParse(id);
 
@@ -181,6 +194,7 @@ export async function deleteExpense(id: string): Promise<ExpenseActionResult> {
     .delete()
     .eq("id", parsedId.data)
     .eq("user_id", context.userId)
+    .not("category", "in", LOAN_CATEGORY_LIST)
     .select("id");
 
   if (error || !data || data.length === 0) {

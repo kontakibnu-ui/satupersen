@@ -6,6 +6,8 @@ import { tokenStanding } from "@/config/plans";
 import { AiConfigError, writeMoneyAnalysis, type TokenUsage } from "@/lib/ai/openrouter";
 import { recordUsage, tokensUsedThisMonth } from "@/lib/ai/usage";
 import { endOfMonthKey, isDateKey, todayKey } from "@/lib/dates";
+import { debtTotals } from "@/lib/debts";
+import { loadDebts } from "@/lib/debts-data";
 import { loadEffectiveBudget, loadMonthExpenses } from "@/lib/money";
 import { analysisPromptInput, previousMonthOf, readThroughDay } from "@/lib/money-analysis";
 import { rateLimitMessage, takeAiRateLimit } from "@/lib/rate-limit";
@@ -78,21 +80,36 @@ export async function analyzeMoney(input: { month: string }): Promise<MoneyAnaly
   const previousMonth = previousMonthOf(month);
   let entries: Awaited<ReturnType<typeof loadMonthExpenses>>;
   let budget: number | null;
+  let owed: ReturnType<typeof debtTotals>;
 
   try {
-    const [current, previous, effectiveBudget] = await Promise.all([
+    const [current, previous, effectiveBudget, openDebts] = await Promise.all([
       loadMonthExpenses(context.supabase, context.userId, monthStart),
       loadMonthExpenses(context.supabase, context.userId, `${previousMonth}-01`),
       loadEffectiveBudget(context.supabase, context.userId, monthStart),
+      loadDebts(context.supabase, context.userId, { openOnly: true }),
     ]);
     entries = [...current, ...previous];
     budget = effectiveBudget;
+    owed = debtTotals(openDebts);
   } catch {
     return { ok: false, message: FAILED };
   }
 
   const throughDay = readThroughDay(month, today);
-  const promptInput = analysisPromptInput({ entries, month, today, budget });
+  // EXP-11: only the totals and counts of open debts reach the model, never a name or a note.
+  const promptInput = analysisPromptInput({
+    entries,
+    month,
+    today,
+    budget,
+    loans: {
+      lent: owed.lent.amount,
+      lentCount: owed.lent.count,
+      borrowed: owed.borrowed.amount,
+      borrowedCount: owed.borrowed.count,
+    },
+  });
 
   if (promptInput.expense === 0) {
     return { ok: false, message: NOTHING_SPENT };

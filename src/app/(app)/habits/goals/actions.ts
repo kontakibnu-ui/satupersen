@@ -10,6 +10,7 @@ import { recordUsage, tokensUsedThisMonth } from "@/lib/ai/usage";
 import { todayKey } from "@/lib/dates";
 import { countActiveGoals, loadSteps, type StoredSuggestion } from "@/lib/goals/data";
 import { applySuggestion, type GoalStep, suggestionStillApplies } from "@/lib/goals/progress";
+import { resolutionTargetMonth, resolutionYearFor } from "@/lib/goals/resolution";
 import {
   GOAL_TITLE_MAX,
   GOAL_WHY_MAX,
@@ -93,9 +94,15 @@ export async function saveGoal(
     return { ok: false, message: SESSION_ENDED };
   }
 
-  const { title, why, targetMonth, steps } = parsed.data;
+  const { title, why, targetMonth, resolution, steps } = parsed.data;
+  const today = todayKey(context.timeZone);
 
-  if (targetMonth && isPastMonth(targetMonth, todayKey(context.timeZone))) {
+  // GOAL-12: a resolution's year comes from the user's local day, never from the
+  // client, and its target is December of that year. The database keeps the
+  // year a goal already has while it stays a resolution.
+  const resolutionYear = resolution ? resolutionYearFor(today) : null;
+
+  if (!resolution && targetMonth && isPastMonth(targetMonth, today)) {
     return { ok: false, message: "Bulan target sudah lewat. Pilih bulan ini atau sesudahnya." };
   }
 
@@ -117,8 +124,9 @@ export async function saveGoal(
     p_goal: goalId,
     p_title: title,
     p_why: why,
-    p_target_month: targetMonth ? `${targetMonth}-01` : null,
+    p_target_month: resolutionYear ? resolutionTargetMonth(resolutionYear) : targetMonth ? `${targetMonth}-01` : null,
     p_steps: steps.map((step) => ({ id: step.id ?? null, title: step.title, target_count: step.targetCount })),
+    p_resolution_year: resolutionYear,
   });
 
   if (error || typeof data !== "string") {

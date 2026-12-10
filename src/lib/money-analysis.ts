@@ -252,8 +252,11 @@ export function analysisPromptInput(input: {
   month: string;
   today: string;
   budget: number | null;
+  /** Open debts today (EXP-11), totals only; null or zero both ways reads as none. */
+  loans?: MoneyAnalysisPromptInput["loans"];
 }): MoneyAnalysisPromptInput {
   const { entries, month, today, budget } = input;
+  const loans = input.loans && (input.loans.lentCount > 0 || input.loans.borrowedCount > 0) ? input.loans : null;
   const previousMonth = previousMonthOf(month);
   const throughDay = readThroughDay(month, today);
   const running = throughDay < daysInMonth(month);
@@ -289,6 +292,7 @@ export function analysisPromptInput(input: {
     weekdays: weekdayTotals(entries, month),
     budget,
     estimate: running ? monthEndEstimate(expense, throughDay, daysInMonth(month)) : null,
+    loans,
     transactions,
   };
 }

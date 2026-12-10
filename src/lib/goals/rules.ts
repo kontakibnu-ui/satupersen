@@ -44,6 +44,8 @@ export const goalInputSchema = z.object({
     .trim()
     .refine((value) => value === "" || MONTH_PATTERN.test(value), "Pilih bulan targetnya lagi.")
     .transform((value) => (value === "" ? null : value)),
+  /** "Jadikan resolusi" (GOAL-12). Only a yes or no: the server works out the year itself. */
+  resolution: z.boolean().default(false),
   steps: z
     .array(goalStepInputSchema)
     .min(1, "Tulis minimal satu langkah.")

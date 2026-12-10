@@ -71,8 +71,12 @@ export default async function GoalPage({
   ]);
 
   const daysSinceStart = daysBetween(goal.startedOn, today) + 1;
-  const started = `Sejak ${formatDayMonth(goal.startedOn)}`;
-  const target = goal.targetMonth ? `, target ${formatMonthLabel(goal.targetMonth)}` : "";
+  // GOAL-12: a resolution names its year in place of the target month.
+  const started =
+    goal.resolutionYear !== null
+      ? `Resolusi ${goal.resolutionYear}, sejak ${formatDayMonth(goal.startedOn)}`
+      : `Sejak ${formatDayMonth(goal.startedOn)}`;
+  const target = goal.targetMonth && goal.resolutionYear === null ? `, target ${formatMonthLabel(goal.targetMonth)}` : "";
   const editable = !goal.archived;
 
   return (

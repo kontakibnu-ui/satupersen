@@ -702,3 +702,51 @@ Tidak ada tombol primary di halaman ini, kecuali di dalam sheet.
 ### 17.5 Memuat dan gagal
 
 Bentuk memuat Kebiasaan ditambah kepala bagian dan dua baris tujuan; halaman tujuan punya bentuk memuat sendiri (kepala, angka, catatan, baris) seperti §15.5. Gagal memuat memakai pola §15.5. "Tandai" yang gagal menulis "Belum tersimpan. Coba lagi." 14 di baris itu dan tombolnya kembali bisa diketuk.
+
+### 17.6 Resolusi tahunan (PRD GOAL-12, keputusan user 2026-12-09)
+
+Perluasan kecil dari §17.1 sampai §17.3. Tanpa token, font, komponen, atau wadah baru (§14.6).
+- **Form.** Di atas "Target waktu", satu baris pilihan centang minimal 56 px bergaris `rule`, sama dengan pilihan di sheet "Kaitkan kebiasaan": label 16 "Jadikan resolusi 2027". Saat dicentang, input bulan diganti kalimat 14 `text-muted` "Target Desember 2027".
+- **Daftar.** Di bagian Tujuan, kelompok resolusi paling atas: label 14/600 `text` "Resolusi 2027", kalimat 14 `text-muted` "1 dari 3 tercapai, 47 hari bergerak" di bawahnya, lalu baris tujuan persis §17.1. Tujuan lain menyusul di bawah label 14/600 "Tujuan lain"; label ini hanya muncul bila ada resolusi. Info kanan kepala bagian tetap jumlah semua tujuan aktif.
+- **Halaman tujuan.** Baris 14 `text-muted` di bawah judul: "Resolusi 2027, sejak 9 Desember".
+- **Memuat dan gagal.** Mengikuti §17.5 tanpa perubahan.
+
+## 18. Hutang & piutang (disetujui user 2026-12-05)
+
+Untuk PRD EXP-11. Dari tiga arah di kanvas https://claude.ai/artifact/A6wB99azyUUvhqpbXDDhhh (privat, halaman "Wireframe alur"), user memilih rekomendasi: **arah B, layar sendiri** ("B aja, lanjut kerjain"). Pola yang sama dengan Analisa uang (§16.2): Uang hanya bertambah satu kartu, detail di layar sendiri. Tab di Uang (A) dan baris di buku kas dengan segmen "Pinjam" (C) tidak dipakai. Bila kanvas dan teks ini berbeda, teks ini yang berlaku; nama dan angka di kanvas hanya contoh. Tidak ada token, font, bentuk coretan, atau wadah baru (§14.6). Kata "piutang" untuk uang yang dipinjam orang dari user, "hutang" untuk yang user pinjam; judul fitur selalu "Hutang & piutang".
+
+### 18.1 Di Uang
+
+- **Kartu.** Satu kartu polos yang seluruhnya tautan, tepat di bawah kartu Analisa (di laptop: kolom kanan, di bawah Analisa, di atas Perkembangan), sama persis dengan kartu Analisa: ikon `ArrowRightLeft` dalam lingkaran `primary-soft` 36 px, judul 16/600 "Hutang & piutang", keterangan 14 `text-muted` paling banyak dua baris: "Belum kembali Rp 450.000" dan "Belum kamu bayar Rp 600.000" (baris yang nol tidak tampil). Tanpa yang belum lunas: "Semua sudah lunas" bila pernah ada, "Catat yang pinjam dan yang kamu pinjam" bila belum pernah. Akun gratis tanpa catatan: "Ada di Premium". Kartu tampil di semua bulan.
+- **Catatan uang otomatis di buku kas.** Baris yang dibuat Hutang & piutang tetap di daftar hari seperti catatan lain, tetapi: ikon `ArrowRightLeft`, judul nama orangnya, keterangan nama kategorinya ("Bayar hutang", "Pinjaman kembali"), nominal di kanan seperti biasa. Barisnya tautan ke halaman hutang itu (§18.3), bukan pembuka sheet ubah.
+
+### 18.2 Layar Hutang & piutang (`/expenses/debts`)
+
+Lebar 640 px seperti Analisa uang, item menu Uang tetap aktif. Berurutan:
+1. Tautan kembali "Uang" (ChevronLeft), judul "Hutang & piutang".
+2. **Ringkasan** di lembaran binder: label 14 `text-muted` "Orang pinjam ke kamu, belum kembali", rupiah 36/700 `primary` dengan garis bawah coretan, "dari 2 orang" 14 `text-muted`; lalu garis ganda `rule-strong` menembus tepi, label "Kamu pinjam ke orang, belum lunas", rupiah 20/700 `text` tanpa coretan, "ke 1 orang". Jumlah orang dihitung dari nama yang berbeda.
+3. Satu tombol primary "Catat hutang" (ikon Plus) selebar kolom.
+4. **Daftar** di lembaran binder kedua: kepala bagian "Orang pinjam ke kamu" (info jumlah), lalu "Kamu pinjam ke orang". Bagian tanpa isi tidak tampil. Baris tautan minimal 56 px bergaris `rule`: nama 16/600, keterangan 14 `text-muted`, sisa di kanan `tabular-nums`. Urutan: yang punya jatuh tempo, terdekat dulu; lalu yang terbaru. Keterangan: "Lewat 3 hari dari jatuh tempo", "Jatuh tempo hari ini", atau gabungan "Sisa dari Rp 500.000 · tempo 10 Des · 2 kali bayar" (bagian yang tidak ada dilewati; tanpa ketiganya "Sejak 12 Nov"). Tanpa warna merah untuk yang lewat (§2, §12).
+5. **Sudah lunas** dilipat: tautan "Sudah lunas (4)" dengan ChevronDown; dibuka menjadi "Sembunyikan yang lunas" (ChevronUp) dan baris nama 16 (bukan tebal), "Lunas 20 November" atau "Kamu bayar lunas 8 November", nominal awal di kanan. Yang lunas terbaru dulu.
+
+- **Kosong (Premium).** Keadaan kosong §14.3 dengan ikon `ArrowRightLeft`, judul 16/700 "Belum ada hutang atau piutang", kalimat "Catat uang yang dipinjam orang darimu, atau yang kamu pinjam. Cicilannya ikut dihitung ke sisa uangmu.", tombol primary "Catat hutang".
+- **Akun gratis tanpa catatan.** Keadaan kosong yang sama dengan judul "Ada di Premium", kalimat "Catat siapa yang pinjam ke kamu dan yang kamu pinjam, lalu cicil sampai lunas. Sisa uangmu ikut menghitungnya.", tombol soft "Lihat Premium".
+- **Premium berakhir (SUB-3).** Ringkasan dan daftar tetap tampil; tombol "Catat hutang" diganti kotak `surface-muted` radius 12 berisi "Premium-mu sudah berakhir. Yang sudah tercatat tetap bisa kamu cicil sampai lunas, tapi untuk mencatat yang baru perlu Premium lagi." dan tautan "Lihat paket".
+
+### 18.3 Halaman satu hutang (`/expenses/debts/[id]`)
+
+1. Tautan kembali "Hutang & piutang", judul = nama orang 28/700, baris 14 `text-muted` "Pinjam ke kamu sejak 12 November" atau "Kamu pinjam sejak 12 November".
+2. **Angka fokus**: sisa 44/700 `primary` dengan garis bawah coretan, kalimat 14 `text-muted` "belum kembali, dari Rp 500.000" (hutang: "belum kamu bayar, dari …"), batang 6 px selebar kolom (track `surface-muted`, isi `primary`, `role="img"` dengan label "Sudah kembali 40 persen"), lalu "Rp 200.000 sudah kembali · jatuh tempo 10 Desember, 6 hari lagi" (hutang: "sudah kamu bayar"). Lunas: angka fokusnya kata "Lunas", kalimatnya "Kamis, 4 Desember. Rp 500.000 kembali semua dalam 3 kali bayar." (hutang: "kamu bayar lunas dalam …"), batang penuh.
+3. **Catatan tempel** "Catatan" dengan isi Lora miring; tidak tampil bila catatan kosong.
+4. **Riwayat**: kepala bagian (info "2 kali bayar"), baris 56 px bergaris `rule`, terbaru dulu: "Kembali" (hutang: "Kamu bayar") dengan "Sel, 2 Des · masuk ke uang masuk" atau "· tidak dicatat di uang masuk", nominal di kanan (uang masuk diberi "+"). Baris paling bawah adalah pinjamannya sendiri: "Dipinjamkan" (hutang: "Pinjaman") dengan "· masuk ke uang keluar". Pembayaran bisa dihapus dari barisnya: ketuk baris membuka konfirmasi di tempat "Hapus pembayaran ini? Catatan uangnya ikut terhapus." dengan tombol sekunder bertepi `danger` "Ya, hapus" dan tautan "Batal".
+5. Tombol primary "Catat pembayaran" (tidak tampil bila lunas), tombol sekunder "Ubah", lalu tautan kecil `danger` "Hapus piutang ini" (atau "hutang"). Konfirmasi di tempat: "Hapus piutang Raka? Catatan uangnya ikut terhapus: Rp 500.000 keluar dan Rp 200.000 masuk." (bagian catatan uang hanya menyebut yang memang tercatat), tombol sekunder bertepi `danger` "Ya, hapus", tautan "Batal".
+
+### 18.4 Sheet
+
+- **Catat hutang.** Kontrol segmen "Orang pinjam ke kamu" | "Kamu pinjam ke orang" (bawaan yang pertama), lalu "Nama", "Nominal" (field rupiah Uang), "Tanggal" dan "Jatuh tempo (boleh kosong)" berdampingan (bertumpuk di bawah 400 px), "Catatan (boleh kosong)" Lora `primary`. Lalu kotak centang 22 px "Catat juga di uang keluar" (piutang) atau "di uang masuk" (hutang), menyala bawaan, dengan keterangan 14 `text-muted` yang mengikuti pilihan: "Sisa uang Desember berkurang Rp 500.000." / "bertambah" / "Sisa uang tidak berubah.", ditambah "Matikan untuk pinjaman lama yang uangnya sudah keluar sebelum kamu mencatat." (hutang: "sudah kamu terima"). Satu tombol primary "Simpan".
+- **Catat pembayaran.** Baris 14 `text-muted` "Raka · sisa Rp 300.000", dua chip: "Lunas, Rp 300.000" dan "Sebagian". Lunas mengisi nominal dengan sisa; Sebagian mengosongkannya, dan di bawah field tampil "Paling banyak Rp 300.000." Lalu "Tanggal", kotak centang "Catat juga di uang masuk" (hutang: "uang keluar") dengan keterangan "Matikan kalau transfernya sudah tercatat, misalnya dari e-statement.", dan tombol primary "Simpan, Raka lunas" atau "Simpan pembayaran".
+- **Ubah piutang / Ubah hutang.** Kotak `surface-muted` "Orang pinjam ke kamu · 12 November. Jenis dan tanggal tidak bisa diubah.", lalu "Nama", "Nominal" dengan keterangan "Paling sedikit Rp 200.000, yang sudah kembali." (bila sudah ada pembayaran) dan "Catatan uang keluarnya ikut berubah." (bila tercatat), "Jatuh tempo", "Catatan", tombol primary "Simpan".
+
+### 18.5 Memuat dan gagal
+
+Bentuk memuat meniru susunan layar (§15.5): kepala dengan tautan kembali, lembaran ringkasan, tombol, dan baris. Gagal memuat memakai pola §15.5. Kesalahan simpan ditulis di baris status sheet.

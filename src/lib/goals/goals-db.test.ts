@@ -56,6 +56,7 @@ const stamp = Date.now();
 const users = {
   a: { email: `tujuan-a-${stamp}@example.com`, id: "", token: "" },
   b: { email: `tujuan-b-${stamp}@example.com`, id: "", token: "" },
+  c: { email: `tujuan-c-${stamp}@example.com`, id: "", token: "" },
 };
 const password = "RahasiaUji123!";
 
@@ -87,7 +88,13 @@ const designerSteps = [
   { id: null, title: "Kirim 20 lamaran", target_count: 20 },
 ];
 
-function saveGoal(userId: string, goal: string | null, title: string, steps: unknown[]): Promise<Reply> {
+function saveGoal(
+  userId: string,
+  goal: string | null,
+  title: string,
+  steps: unknown[],
+  extra: { p_target_month?: string | null; p_resolution_year?: number | null } = {},
+): Promise<Reply> {
   return asServer.rpc("save_goal", {
     p_user: userId,
     p_goal: goal,
@@ -95,6 +102,7 @@ function saveGoal(userId: string, goal: string | null, title: string, steps: unk
     p_why: null,
     p_target_month: null,
     p_steps: steps,
+    ...extra,
   });
 }
 
@@ -113,10 +121,11 @@ describe.skipIf(!stackIsUp)("Tujuan di database sungguhan (GOAL)", () => {
   beforeAll(async () => {
     await makeUser(users.a);
     await makeUser(users.b);
+    await makeUser(users.c);
   });
 
   afterAll(async () => {
-    for (const user of [users.a, users.b]) {
+    for (const user of [users.a, users.b, users.c]) {
       if (user.id) {
         await fetch(`${url}/auth/v1/admin/users/${user.id}`, { method: "DELETE", headers: headers(serviceKey) });
       }
@@ -357,6 +366,34 @@ describe.skipIf(!stackIsUp)("Tujuan di database sungguhan (GOAL)", () => {
       goal_id: (bGoals as { id: string }[])[0].id,
     });
     expect(foreign.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("resolusi: target selalu Desember tahunnya, tahun tersimpan bertahan, bisa dilepas, dan ikut batas plan (GOAL-12)", async () => {
+    const run = [{ id: null, title: "Lari 5K tanpa berhenti", target_count: null }];
+    const made = await saveGoal(users.c.id, null, "Lari 10K", run, { p_target_month: "2027-03-01", p_resolution_year: 2027 });
+    expect(made.status).toBe(200);
+    const id = made.body as string;
+    const stored = async () => (await asServer.get(`goals?select=resolution_year,target_month&id=eq.${id}`)).body;
+    expect(await stored()).toEqual([{ resolution_year: 2027, target_month: "2027-12-01" }]);
+
+    // Saved again while still a resolution: the stored year stays.
+    const [step] = await stepsOf(id);
+    const kept = [{ id: step.id, title: step.title, target_count: null }];
+    expect((await saveGoal(users.c.id, id, "Lari 10K", kept, { p_resolution_year: 2028 })).status).toBe(200);
+    expect(await stored()).toEqual([{ resolution_year: 2027, target_month: "2027-12-01" }]);
+
+    // Let go: a plain goal with the target that was sent.
+    expect((await saveGoal(users.c.id, id, "Lari 10K", kept, { p_resolution_year: null })).status).toBe(200);
+    expect(await stored()).toEqual([{ resolution_year: null, target_month: null }]);
+
+    // The table refuses a resolution whose target is not December of its year.
+    const wrong = await asServer.patch(`goals?id=eq.${id}`, { resolution_year: 2027, target_month: "2027-06-01" });
+    expect(wrong.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(wrong.body)).toContain("goals_resolution_year");
+
+    // A resolution is an active goal: the free slot is already used.
+    const second = await saveGoal(users.c.id, null, "Baca 12 buku", run, { p_resolution_year: 2027 });
+    expect(JSON.stringify(second.body)).toContain("goal_limit_reached");
   });
 
   it("menghapus akun ikut menghapus tujuan, langkah, dan jejaknya (GOAL-11)", async () => {

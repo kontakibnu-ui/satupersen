@@ -119,6 +119,16 @@ export function formatDayMonth(key: DateKey): string {
   return formatInTimeZone(parseDateKey(key), "UTC", "d MMMM", { locale: indonesianLocale });
 }
 
+/** "10 Des" for a date key, where a row has little room (Hutang & piutang). */
+export function formatShortDayMonth(key: DateKey): string {
+  return formatInTimeZone(parseDateKey(key), "UTC", "d MMM", { locale: indonesianLocale });
+}
+
+/** "Sel, 2 Des" for a date key, for the history of a debt. */
+export function formatShortDay(key: DateKey): string {
+  return formatInTimeZone(parseDateKey(key), "UTC", "EEE, d MMM", { locale: indonesianLocale });
+}
+
 /**
  * The pieces of a day for the calendar page at the top of Hari Ini:
  * { day: "29", weekday: "Kamis", monthYear: "Oktober 2026" }.
