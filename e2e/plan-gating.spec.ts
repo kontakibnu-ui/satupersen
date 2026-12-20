@@ -129,7 +129,7 @@ test("batas token lunak: lewat kuota bulan ini, analisa ulang ditolak 429 sebelu
   expect((await response.json()).message).toMatch(/^Kuota AI bulan ini sudah habis untuk analisa ulang/);
 });
 
-test("Paket: kuota bulan ini terbaca dari ai_usage, empat paket, dan tombol bayar belum aktif", async ({ page }) => {
+test("Paket: kuota diam sampai habis, empat paket, dan tombol bayar belum aktif", async ({ page }) => {
   test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
 
   const user = await userAtRegenLimit("free", 0);
@@ -138,7 +138,12 @@ test("Paket: kuota bulan ini terbaca dari ai_usage, empat paket, dan tombol baya
 
   await page.goto("/settings/plan");
   await expect(page.getByRole("heading", { level: 1, name: "Paket" })).toBeVisible();
-  await expect(page.getByRole("meter", { name: "Kuota AI bulan ini" })).toHaveAttribute("aria-valuenow", "20");
+  // 20% used: no quota card, no percentage, no token numbers.
+  await expect(page.getByText("Kuota AI bulan ini", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("meter")).toHaveCount(0);
+  await seedAiUsage(user, 120_000);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Kuota AI bulan ini sudah habis" })).toBeVisible();
   // DESIGN §14.3: four sticky notes, longest first, each a real radio; the one
   // button follows the choice and stays off until payment is connected.
   const notes = page.getByRole("radiogroup", { name: "Lama paket premium" });

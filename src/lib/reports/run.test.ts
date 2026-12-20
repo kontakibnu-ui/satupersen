@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { GeneratedReport } from "@/lib/ai/openrouter";
-import type { ReportPromptInput } from "@/lib/ai/prompts";
+import type { ReportPromptInput, YearlyPromptInput } from "@/lib/ai/prompts";
 import { addDays } from "@/lib/dates";
-import { runReports, type ReportGenerator } from "@/lib/reports/run";
+import { runReports, type ReportGenerator, type YearlyReportGenerator } from "@/lib/reports/run";
 
 /**
  * The scheduled report run against the real local database (REPORT-1, REPORT-2,
@@ -342,9 +342,16 @@ describe.skipIf(!stackIsUp)("laporan terjadwal dengan database sungguhan", () =>
     for (const user of users) {
       await seedScores(user, WEEK.start, WEEK.end, () => 60);
     }
+    // Accounts of other test files share this database and have nothing to report.
+    await Promise.all(Array.from({ length: 8 }, (_, index) => makeUser(`orang-lain-${index}`)));
 
+    // The one report of this tick may be theirs, where it counts as skipped, so
+    // the limit is read from every outcome together and not from `generated`.
     const first = await runReports({ admin, now: MONDAY_8AM, generate: okGenerator, maxGenerations: 1 });
-    expect(first.generated).toBe(1);
+    expect(first.generated + first.skipped + first.failed).toBe(1);
+
+    const afterFirst = await Promise.all(users.map((user) => reportsOf(user.id)));
+    expect(afterFirst.flat().length).toBeLessThanOrEqual(1);
 
     await runReports({ admin, now: MONDAY_8AM, generate: okGenerator, maxGenerations: 1 });
     await runReports({ admin, now: MONDAY_8AM, generate: okGenerator, maxGenerations: 50 });
@@ -353,5 +360,218 @@ describe.skipIf(!stackIsUp)("laporan terjadwal dengan database sungguhan", () =>
       expect(await reportsOf(user.id)).toHaveLength(1);
       expect(callsFor(user.marker)).toHaveLength(1);
     }
+  });
+});
+
+/** Friday 2027-01-01 08:00 in Asia/Jakarta: the day the yearly report for 2026 is due (REPORT-5). */
+const NEW_YEAR_8AM = new Date("2027-01-01T01:00:00Z");
+/** The same morning at 06:59 Jakarta time, one minute before the due time. */
+const NEW_YEAR_BEFORE_7 = new Date("2026-12-31T23:59:00Z");
+const YEAR = { start: "2026-01-01", end: "2026-12-31" };
+
+const yearlyCalls: YearlyPromptInput[] = [];
+
+const okYearly: YearlyReportGenerator = async (input) => {
+  yearlyCalls.push(input);
+
+  return {
+    text: { trend: "tren setahun", patterns: ["pola satu", "pola dua"], focus: "fokus tahun depan", insights: ["tautan dua area"] },
+    model: "model-uji",
+  };
+};
+
+const yearlyCallsFor = (marker: string) =>
+  yearlyCalls.filter((call) => call.samples.some((day) => day.summary.includes(marker)));
+
+const yearlyOf = async (userId: string) => (await reportsOf(userId)).find((report) => report.type === "yearly");
+
+describe.skipIf(!stackIsUp)("laporan tahunan dengan database sungguhan (REPORT-5, REPORT-6)", () => {
+  beforeAll(() => {
+    admin = createClient(url as string, serviceKey as string, { auth: { persistSession: false } });
+  });
+
+  afterAll(async () => {
+    for (const id of created) {
+      await admin.auth.admin.deleteUser(id);
+    }
+  });
+
+  /** Two stretches of scored days, in March and September, so the year has two months to compare. */
+  async function seedYear(user: { id: string; marker: string }) {
+    await seedScores(user, "2026-03-01", "2026-03-20", () => 80);
+    await seedScores(user, "2026-09-01", "2026-09-20", () => 50);
+  }
+
+  it("premium mendapat satu laporan tahunan pada 1 Januari pukul 07:00 untuk tahun sebelumnya, gratis tidak", async () => {
+    const premium = await makeUser("tahun-premium", { plan: "premium" });
+    const free = await makeUser("tahun-gratis");
+    await seedYear(premium);
+    await seedYear(free);
+
+    await runReports({ admin, now: NEW_YEAR_BEFORE_7, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+    expect(await yearlyOf(premium.id)).toBeUndefined();
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+
+    const yearly = await yearlyOf(premium.id);
+    expect(yearly).toMatchObject({ type: "yearly", period_start: YEAR.start, period_end: YEAR.end });
+    expect(yearly?.content).toMatchObject({
+      status: "done",
+      variant: "full",
+      trend: "tren setahun",
+      focus: "fokus tahun depan",
+      patterns: ["pola satu", "pola dua"],
+      scored_days: 40,
+      period_days: 365,
+      written_days: 0,
+      best_month: { month: "2026-03", average: 80 },
+      resolutions: null,
+    });
+    expect(await yearlyOf(free.id)).toBeUndefined();
+  });
+
+  it("tidak dobel: tick berikutnya di jendela yang sama tidak menulis ulang (REPORT-2)", async () => {
+    const user = await makeUser("tahun-sekali", { plan: "premium" });
+    await seedYear(user);
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+    // Still inside the 7 day catch-up window.
+    const later = new Date("2027-01-05T03:00:00Z");
+    await runReports({ admin, now: later, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+    await runReports({ admin, now: later, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+
+    expect((await reportsOf(user.id)).filter((report) => report.type === "yearly")).toHaveLength(1);
+    expect(yearlyCallsFor(user.marker)).toHaveLength(1);
+  });
+
+  it("jendela susulan: akun yang belum kebagian di hari pertama tetap dapat sampai seminggu kemudian", async () => {
+    const user = await makeUser("tahun-susulan", { plan: "premium" });
+    await seedYear(user);
+
+    const day8 = new Date("2027-01-08T03:00:00Z");
+    await runReports({ admin, now: day8, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+    expect(await yearlyOf(user.id)).toBeDefined();
+
+    const lateUser = await makeUser("tahun-terlambat", { plan: "premium" });
+    await seedYear(lateUser);
+    await runReports({
+      admin,
+      now: new Date("2027-01-09T03:00:00Z"),
+      generate: okGenerator,
+      generateYearly: okYearly,
+      maxGenerations: 100,
+    });
+    expect(await yearlyOf(lateUser.id)).toBeUndefined();
+  });
+
+  it("tanpa penulis tahunan, tidak ada laporan tahunan yang diklaim", async () => {
+    const user = await makeUser("tahun-tanpa-penulis", { plan: "premium" });
+    await seedYear(user);
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, maxGenerations: 100 });
+
+    expect(await yearlyOf(user.id)).toBeUndefined();
+  });
+
+  it("tahun yang terlalu tipis ditandai dilewati dan model tidak dipanggil (REPORT-6)", async () => {
+    const user = await makeUser("tahun-tipis", { plan: "premium" });
+    await seedScores(user, "2026-05-01", "2026-05-10", () => 70);
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+
+    expect((await yearlyOf(user.id))?.content).toMatchObject({ status: "skipped", reason: "too_few_scored_days" });
+    expect(yearlyCallsFor(user.marker)).toHaveLength(0);
+  });
+
+  it("model gagal sekali lalu berhasil: laporannya akhirnya jadi", async () => {
+    const user = await makeUser("tahun-pulih", { plan: "premium" });
+    await seedYear(user);
+
+    const failing: YearlyReportGenerator = async () => {
+      throw new Error("sementara gagal");
+    };
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: failing, maxGenerations: 100 });
+    expect((await yearlyOf(user.id))?.content).toMatchObject({ status: "failed", attempts: 1 });
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+    expect((await yearlyOf(user.id))?.content).toMatchObject({ status: "done" });
+  });
+
+  it("model hanya menerima ringkasan per bulan dan paling banyak 24 ringkasan hari milik user itu sendiri (REPORT-6)", async () => {
+    const user = await makeUser("tahun-bahan", { plan: "premium" });
+    const other = await makeUser("tahun-orang-lain", { plan: "premium" });
+
+    // 12 months with 10 scored days each, so the sample has to be chosen.
+    for (let month = 1; month <= 12; month += 1) {
+      const key = `2026-${String(month).padStart(2, "0")}`;
+      await seedScores(user, `${key}-01`, `${key}-10`, (day) => 40 + day * 5);
+    }
+    await seedYear(other);
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+
+    const [call] = yearlyCallsFor(user.marker);
+    expect(call.samples.length).toBeLessThanOrEqual(24);
+    expect(call.samples.length).toBeGreaterThan(0);
+    expect(call.months).toHaveLength(12);
+    expect(JSON.stringify(call)).not.toContain(other.marker);
+    // The best and the lowest day of one month are both in the sample, not only the good days.
+    const january = call.samples.filter((day) => day.date.startsWith("2026-01"));
+    expect(january.map((day) => day.score).sort((a, b) => a - b)).toEqual([40, 85]);
+  });
+
+  it("resolusi: yang tercapai dan yang masih berjalan dihitung, yang diarsipkan tanpa tercapai tidak; hari menulis dari entri berisi (REPORT-6)", async () => {
+    const user = await makeUser("tahun-resolusi", { plan: "premium" });
+    await seedYear(user);
+
+    const goal = (title: string, extra: Record<string, unknown>) => ({
+      user_id: user.id,
+      title,
+      resolution_year: 2026,
+      target_month: "2026-12-01",
+      ...extra,
+    });
+    const { error } = await admin.from("goals").insert([
+      goal("Lari 10K", { achieved_at: "2026-08-01T00:00:00Z" }),
+      goal("Baca 12 buku", {}),
+      goal("Dilepas", { archived_at: "2026-06-01T00:00:00Z" }),
+    ]);
+    expect(error).toBeNull();
+
+    await admin.from("entries").insert([
+      { user_id: user.id, date: "2026-03-01", content: "ada isinya" },
+      { user_id: user.id, date: "2026-03-02", content: "ada isinya juga" },
+      { user_id: user.id, date: "2026-03-03", content: "" },
+    ]);
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+
+    expect((await yearlyOf(user.id))?.content).toMatchObject({
+      resolutions: { total: 2, achieved: 1 },
+      written_days: 2,
+    });
+    expect(yearlyCallsFor(user.marker)[0].resolutions).toEqual([
+      { title: "Lari 10K", achieved: true },
+      { title: "Baca 12 buku", achieved: false },
+    ]);
+  });
+
+  it("tautan antar-area hanya jika mood dan pengeluaran masing-masing minimal 5 hari (REPORT-3)", async () => {
+    const thin = await makeUser("tahun-tautan-tipis", { plan: "premium" });
+    const rich = await makeUser("tahun-tautan-cukup", { plan: "premium" });
+    await seedYear(thin);
+    await seedYear(rich);
+
+    const days = (count: number) => Array.from({ length: count }, (_, index) => addDays("2026-03-01", index));
+    await admin.from("entries").insert(days(4).map((date) => ({ user_id: thin.id, date, mood: 3, energy: 3 })));
+    await admin.from("expenses").insert(days(8).map((date) => ({ user_id: thin.id, date, amount: 1000, category: "makan" })));
+    await admin.from("entries").insert(days(6).map((date) => ({ user_id: rich.id, date, mood: 4, energy: 3 })));
+    await admin.from("expenses").insert(days(6).map((date) => ({ user_id: rich.id, date, amount: 1000, category: "makan" })));
+
+    await runReports({ admin, now: NEW_YEAR_8AM, generate: okGenerator, generateYearly: okYearly, maxGenerations: 100 });
+
+    expect((await yearlyOf(thin.id))?.content.insights).toEqual([]);
+    expect((await yearlyOf(rich.id))?.content.insights).toEqual(["tautan dua area"]);
   });
 });

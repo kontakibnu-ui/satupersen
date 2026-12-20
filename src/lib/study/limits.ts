@@ -13,8 +13,8 @@ export function canAddMaterial(plan: Plan, materialsEverMade: number): boolean {
 
 /**
  * AI checks still open today. `accountToday` counts every check the user made
- * today; `materialToday` counts the ones on this material. Free counts the
- * first, premium the second.
+ * today; `materialToday` counts the ones on this material. The plan says which
+ * of the two its allowance counts.
  */
 export function checksLeftToday(
   plan: Plan,
@@ -26,9 +26,11 @@ export function checksLeftToday(
   return Math.max(0, perDay - spent);
 }
 
-/** The sentence shown when no check is left today; free and premium hit different limits. */
+/** The sentence shown when no check is left today. */
 export function checksUsedUpMessage(plan: Plan): string {
+  const { perDay } = PLAN_LIMITS[plan].studyChecks;
+
   return plan === "premium"
-    ? `Pemeriksaan AI untuk materi ini sudah ${PLAN_LIMITS.premium.studyChecks.perDay}x hari ini. Besok bisa lagi.`
-    : "Pemeriksaan AI hari ini sudah terpakai. Paket gratis mendapat 1x sehari, besok bisa lagi.";
+    ? `Pemeriksaan AI hari ini sudah ${perDay} kali. Besok bisa lagi.`
+    : `Pemeriksaan AI hari ini sudah terpakai. Paket gratis mendapat ${perDay}x sehari, besok bisa lagi.`;
 }

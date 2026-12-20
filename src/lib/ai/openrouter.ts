@@ -1,4 +1,7 @@
+import { AI_MAX_PRICE_USD_PER_MILLION } from "@/config/plans";
 import {
+  ASK_SYSTEM_PROMPT,
+  buildAskUserPrompt,
   buildChatUserPrompt,
   buildDailySummaryUserPrompt,
   buildGoalStepsUserPrompt,
@@ -8,28 +11,34 @@ import {
   buildStatementUserPrompt,
   buildStudyExplanationUserPrompt,
   buildStudyReviewUserPrompt,
+  buildYearlyUserPrompt,
   DAILY_SUMMARY_SYSTEM_PROMPT,
   GOAL_STEPS_SYSTEM_PROMPT,
   MONEY_ANALYSIS_SYSTEM_PROMPT,
   RECEIPT_SYSTEM_PROMPT,
   REPORT_BRIEF_SYSTEM_PROMPT,
   REPORT_FULL_SYSTEM_PROMPT,
+  REPORT_YEARLY_SYSTEM_PROMPT,
   STATEMENT_SYSTEM_PROMPT,
   STUDY_EXPLANATION_SYSTEM_PROMPT,
   STUDY_REVIEW_SYSTEM_PROMPT,
   WHATSAPP_CHAT_SYSTEM_PROMPT,
+  type AskPromptInput,
   type ChatTurn,
   type DailySummaryPromptInput,
   type MoneyAnalysisPromptInput,
   type ReportPromptInput,
   type StudyExplanationPromptInput,
   type StudyReviewPromptInput,
+  type YearlyPromptInput,
 } from "@/lib/ai/prompts";
 import {
+  parseAskAnswer,
   parseBriefReport,
   parseChatReply,
   parseCrisisSignal,
   parseDailySummary,
+  parseEmbeddingResponse,
   parseExplanationCheck,
   parseFullReport,
   parseGoalStepsDraft,
@@ -38,6 +47,7 @@ import {
   parseReviewFeedback,
   parseStatementReading,
   parseTokenUsage,
+  type AskAnswer,
   type BriefReportText,
   type ChatReply,
   type DailySummary,
@@ -60,16 +70,18 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/expenses";
  * error; the error is surfaced as it is, and the setting is never relaxed.
  */
 const OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings";
 const REQUEST_TIMEOUT_MS = 30_000;
 const TEMPERATURE = 0.2;
 const ATTEMPTS = 2;
 
-export type ModelRole = "daily" | "chat" | "report";
+export type ModelRole = "daily" | "chat" | "report" | "embed";
 
 const ENV_BY_ROLE: Record<ModelRole, string> = {
   daily: "AI_MODEL_DAILY",
   chat: "AI_MODEL_CHAT",
   report: "AI_MODEL_REPORT",
+  embed: "AI_MODEL_EMBED",
 };
 
 export class AiConfigError extends Error {
@@ -122,6 +134,8 @@ type ChatMessage = { role: "system" | "user"; content: string };
 
 type ChatCompletionResponse = {
   choices?: { message?: { content?: string } }[];
+  /** Only an embeddings answer has this (see `embedTexts`). */
+  data?: unknown;
   usage?: unknown;
   error?: { message?: string } | string;
 };
@@ -163,34 +177,25 @@ function describeProviderError(payload: ChatCompletionResponse, rawBody: string)
  * DeepSeek model spent 11k to 22k tokens thinking per statement part and took
  * 59 to 91 s, past the 30 s timeout, so whole parts came back empty.
  */
-async function requestCompletion(
-  model: string,
-  messages: ChatMessage[],
-  onUsage?: UsageSink,
-  options: { withoutReasoning?: boolean } = {},
-): Promise<string> {
+/**
+ * One POST to OpenRouter with the key, a timeout, and the same errors for every
+ * endpoint: an unreachable server, an answer that is not JSON, and a refusal
+ * (the refusal text is OpenRouter's own and never holds the request body).
+ */
+async function postToOpenRouter(url: string, body: unknown, timeoutMs: number): Promise<ChatCompletionResponse> {
   const apiKey = getApiKey();
 
   let response: Response;
 
   try {
-    response = await fetch(OPENROUTER_CHAT_URL, {
+    response = await fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: TEMPERATURE,
-        response_format: { type: "json_object" },
-        provider: { data_collection: "deny" },
-        // Token counts and the USD cost come back in `usage`, for the meter.
-        usage: { include: true },
-        ...(options.withoutReasoning ? { reasoning: { enabled: false } } : {}),
-      }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -215,6 +220,30 @@ async function requestCompletion(
       response.status,
     );
   }
+
+  return payload;
+}
+
+async function requestCompletion(
+  model: string,
+  messages: ChatMessage[],
+  onUsage?: UsageSink,
+  options: { withoutReasoning?: boolean } = {},
+): Promise<string> {
+  const payload = await postToOpenRouter(
+    OPENROUTER_CHAT_URL,
+    {
+      model,
+      messages,
+      temperature: TEMPERATURE,
+      response_format: { type: "json_object" },
+      provider: { data_collection: "deny", max_price: AI_MAX_PRICE_USD_PER_MILLION },
+      // Token counts and the USD cost come back in `usage`, for the meter.
+      usage: { include: true },
+      ...(options.withoutReasoning ? { reasoning: { enabled: false } } : {}),
+    },
+    REQUEST_TIMEOUT_MS,
+  );
 
   // Counted before the content is checked: an empty or unusable answer is still billed.
   const usage = parseTokenUsage(payload.usage);
@@ -326,6 +355,41 @@ export async function generateReport(
 
   throw new AiOutputError(
     `The model did not return a usable report after ${ATTEMPTS} attempts: ${
+      lastOutputError?.message ?? "unknown reason"
+    }`,
+  );
+}
+
+/**
+ * Writes the words of the yearly report (REPORT-5, REPORT-6) with the report
+ * model. The numbers are the caller's; the model only describes them. Output
+ * that does not fit the full report schema is retried once, then raised so the
+ * caller can mark the report failed instead of storing something made up (AI-2).
+ */
+export async function generateYearlyReport(
+  input: YearlyPromptInput,
+  onUsage?: UsageSink,
+): Promise<{ text: FullReportText; model: string }> {
+  const model = getModelFor("report");
+  const messages: ChatMessage[] = [
+    { role: "system", content: REPORT_YEARLY_SYSTEM_PROMPT },
+    { role: "user", content: buildYearlyUserPrompt(input) },
+  ];
+
+  let lastOutputError: Error | null = null;
+
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    const content = await requestCompletion(model, messages, onUsage);
+
+    try {
+      return { text: parseFullReport(content), model };
+    } catch (error) {
+      lastOutputError = error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  throw new AiOutputError(
+    `The model did not return a usable yearly report after ${ATTEMPTS} attempts: ${
       lastOutputError?.message ?? "unknown reason"
     }`,
   );
@@ -614,4 +678,104 @@ export async function chatReply(turns: ChatTurn[], onUsage?: UsageSink): Promise
       lastOutputError?.message ?? "unknown reason"
     }`,
   );
+}
+
+/**
+ * Answers one question about the user's own diary (PRD.md ASK-1, ASK-4). The
+ * model role is the chat one (AI_MODEL_CHAT) and its thinking stage is off: the
+ * answer is a short read of a few excerpts, and thinking only adds time against
+ * the 30 s limit. `check` is the caller's judgement of an answer that fits the
+ * schema (the cited dates must be among the excerpts, ASK-2); a rejected answer
+ * is retried once like an unusable one, then raised, so nothing made up is shown.
+ */
+export async function askDiary(
+  input: AskPromptInput,
+  check: (answer: AskAnswer) => string | null,
+  onUsage?: UsageSink,
+): Promise<{ answer: AskAnswer; model: string }> {
+  const model = getModelFor("chat");
+  const messages: ChatMessage[] = [
+    { role: "system", content: ASK_SYSTEM_PROMPT },
+    { role: "user", content: buildAskUserPrompt(input) },
+  ];
+
+  let lastOutputError: Error | null = null;
+
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    const content = await requestCompletion(model, messages, onUsage, { withoutReasoning: true });
+
+    try {
+      const answer = parseAskAnswer(content);
+      const rejection = check(answer);
+
+      if (rejection !== null) {
+        throw new Error(rejection);
+      }
+
+      return { answer, model };
+    } catch (error) {
+      lastOutputError = error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  throw new AiOutputError(
+    `The model did not return a usable answer after ${ATTEMPTS} attempts: ${
+      lastOutputError?.message ?? "unknown reason"
+    }`,
+  );
+}
+
+/**
+ * Whether the search by meaning can run at all (PRD.md ASK-13). Reads presence
+ * only, so the caller can skip it quietly instead of failing a question that the
+ * word search can answer.
+ */
+export function isEmbeddingConfigured(): boolean {
+  return Boolean(process.env[ENV_BY_ROLE.embed]?.trim() && process.env.OPENROUTER_API_KEY?.trim());
+}
+
+/** The model that makes the vectors, as the environment names it. */
+export function getEmbeddingModel(): string {
+  return getModelFor("embed");
+}
+
+/**
+ * Turns texts into vectors (PRD.md ASK-11, ASK-12): one vector per text, in the
+ * same order, each `EMBEDDING_DIMENSIONS` long. It is the same OpenRouter route
+ * as every other call: `data_collection: "deny"` and a price ceiling, so a
+ * provider that keeps data or costs more is refused rather than used. An answer
+ * that does not fit what was asked is raised, never padded or cut.
+ *
+ * What was embedded is never logged. The tokens (and cost) it reported go to
+ * `onUsage`, which the caller meters like any billed call.
+ */
+export async function embedTexts(texts: string[], onUsage?: UsageSink): Promise<number[][]> {
+  if (texts.length === 0) {
+    return [];
+  }
+
+  const model = getModelFor("embed");
+  const payload = await postToOpenRouter(
+    OPENROUTER_EMBEDDINGS_URL,
+    {
+      model,
+      input: texts,
+      provider: { data_collection: "deny", max_price: { prompt: AI_MAX_PRICE_USD_PER_MILLION.prompt } },
+    },
+    REQUEST_TIMEOUT_MS,
+  );
+
+  let parsed: ReturnType<typeof parseEmbeddingResponse>;
+
+  try {
+    parsed = parseEmbeddingResponse(payload, texts.length);
+  } catch (error) {
+    throw new AiProviderError(`OpenRouter answered with embeddings that do not fit: ${(error as Error).message}`);
+  }
+
+  if (parsed.usage && onUsage) {
+    onUsage({ model, promptTokens: parsed.usage.promptTokens, completionTokens: 0, costUsd: parsed.usage.costUsd });
+  }
+
+  return parsed.vectors;
 }

@@ -101,30 +101,21 @@ describe("formatBytes dan progressPercent", () => {
 describe("bookRoom (READ-2)", () => {
   const megabyte = 1024 * 1024;
 
-  it("free: satu buku per akun, menghapus tidak membuka slot", () => {
-    expect(bookRoom({ plan: "free", booksCreated: 0, usedBytes: 0, size: megabyte })).toEqual({ ok: true });
-    expect(bookRoom({ plan: "free", booksCreated: 1, usedBytes: 0, size: megabyte })).toMatchObject({
-      ok: false,
-      reason: "limit",
-    });
+  it("free: satu buku per akun; menghapus tidak membuka slot", () => {
+    expect(bookRoom({ plan: "free", booksCreated: 0, size: megabyte })).toEqual({ ok: true });
+    expect(bookRoom({ plan: "free", booksCreated: 1, size: megabyte })).toMatchObject({ ok: false, reason: "limit" });
   });
 
-  it("premium: jumlah bebas, total 2 GB", () => {
-    const twoGigabytes = 2 * 1024 * megabyte;
-    expect(bookRoom({ plan: "premium", booksCreated: 40, usedBytes: twoGigabytes - megabyte, size: megabyte })).toEqual({
-      ok: true,
-    });
-    const full = bookRoom({ plan: "premium", booksCreated: 40, usedBytes: twoGigabytes - megabyte, size: megabyte + 1 });
-    expect(full).toMatchObject({ ok: false, reason: "storage_full" });
-    expect(full.ok ? "" : full.message).toContain("1 MB dari 2 GB");
+  it("premium: jumlah bebas", () => {
+    expect(bookRoom({ plan: "premium", booksCreated: 400, size: megabyte })).toEqual({ ok: true });
   });
 
-  it("menolak file kosong dan file di atas 50 MB untuk semua paket", () => {
-    expect(bookRoom({ plan: "premium", booksCreated: 0, usedBytes: 0, size: MAX_BOOK_BYTES + 1 })).toMatchObject({
+  it("paling besar 50 MB per file, dan file kosong ditolak", () => {
+    expect(bookRoom({ plan: "premium", booksCreated: 0, size: MAX_BOOK_BYTES + 1 })).toMatchObject({
       reason: "too_large",
     });
-    expect(bookRoom({ plan: "free", booksCreated: 0, usedBytes: 0, size: 0 })).toMatchObject({ reason: "too_large" });
-    expect(bookRoom({ plan: "free", booksCreated: 0, usedBytes: 0, size: MAX_BOOK_BYTES })).toEqual({ ok: true });
+    expect(bookRoom({ plan: "free", booksCreated: 0, size: 0 })).toMatchObject({ reason: "too_large" });
+    expect(bookRoom({ plan: "free", booksCreated: 0, size: MAX_BOOK_BYTES })).toEqual({ ok: true });
   });
 });
 

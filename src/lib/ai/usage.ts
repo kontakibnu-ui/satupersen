@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { tokenStanding, type Plan, type TokenStanding } from "@/config/plans";
-import { chatReply, generateReport, type TokenUsage } from "@/lib/ai/openrouter";
-import type { ChatTurn, ReportPromptInput } from "@/lib/ai/prompts";
+import { chatReply, generateReport, generateYearlyReport, type TokenUsage } from "@/lib/ai/openrouter";
+import type { ChatTurn, ReportPromptInput, YearlyPromptInput } from "@/lib/ai/prompts";
 import { startOfLocalMonth } from "@/lib/dates";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -12,7 +12,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * with the service role. Nothing but ids and statuses is ever logged.
  */
 
-export type AiFeature = "daily" | "chat" | "report" | "study" | "receipt" | "statement" | "money" | "goal";
+export type AiFeature = "daily" | "chat" | "report" | "study" | "receipt" | "statement" | "money" | "goal" | "ask";
 
 /** Stores the calls of one feature run; a failed write is logged and never blocks the user. */
 export async function recordUsage(userId: string, feature: AiFeature, usages: TokenUsage[]): Promise<void> {
@@ -85,6 +85,20 @@ export async function meteredReport(
 
   try {
     return await generateReport(input, (usage) => usages.push(usage));
+  } finally {
+    await recordUsage(userId, "report", usages);
+  }
+}
+
+/** generateYearlyReport with its calls recorded against the user the report is for. */
+export async function meteredYearlyReport(
+  input: YearlyPromptInput,
+  userId: string,
+): ReturnType<typeof generateYearlyReport> {
+  const usages: TokenUsage[] = [];
+
+  try {
+    return await generateYearlyReport(input, (usage) => usages.push(usage));
   } finally {
     await recordUsage(userId, "report", usages);
   }

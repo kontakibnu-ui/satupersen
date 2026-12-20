@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EMBEDDING_DIMENSIONS } from "@/config/embedding";
 
 /**
  * Shape the daily summary must have (PRD.md §5). The model is asked for exactly
@@ -156,6 +157,37 @@ export function parseChatReply(raw: string): ChatReply {
 
   if (!parsed.success) {
     throw new Error(describeIssues(parsed.error, "chat reply"));
+  }
+
+  return parsed.data;
+}
+
+/**
+ * Tanya diary-mu: the answer to one question about the user's own diary (PRD.md
+ * ASK-4, §7 guardrail 6). `sources` are dates; a model that wraps each one as
+ * `{ "date": ... }` is tolerated. Which dates may stay is decided by the code
+ * against what the search found (`validSources`), not here. About 150 words is
+ * the ask, so a generous character cap catches a model that ignores the length.
+ */
+const askDateSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const askAnswerSchema = z.object({
+  answer: z.string().trim().min(1).max(1100),
+  found: z.boolean(),
+  sources: z
+    .array(z.union([askDateSchema, z.object({ date: askDateSchema }).transform((source) => source.date)]))
+    .max(8),
+  risk_flag: z.boolean(),
+  language: languageSchema,
+});
+
+export type AskAnswer = z.infer<typeof askAnswerSchema>;
+
+export function parseAskAnswer(raw: string): AskAnswer {
+  const parsed = askAnswerSchema.safeParse(extractJsonObject(raw));
+
+  if (!parsed.success) {
+    throw new Error(describeIssues(parsed.error, "ask answer"));
   }
 
   return parsed.data;
@@ -354,6 +386,58 @@ export const tokenUsageSchema = z.object({
 });
 
 export type ReportedUsage = { promptTokens: number; completionTokens: number; costUsd: number | null };
+
+/**
+ * What OpenRouter answers to an embeddings request: one vector per input, each
+ * with the position of its input, and a usage block with no completion count.
+ * A vector of the wrong length is refused here, because the database column has
+ * one fixed size (src/config/embedding.ts).
+ */
+const embeddingResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      index: z.number().int().nonnegative(),
+      embedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
+    }),
+  ),
+  usage: z.object({ prompt_tokens: z.number().int().nonnegative(), cost: z.number().nonnegative().optional() }).optional(),
+});
+
+/**
+ * The vectors in the order of the inputs, and the usage when it was reported.
+ * Throws when the count or an index does not match what was asked.
+ */
+export function parseEmbeddingResponse(
+  raw: unknown,
+  expectedCount: number,
+): { vectors: number[][]; usage: { promptTokens: number; costUsd: number | null } | null } {
+  const parsed = embeddingResponseSchema.safeParse(raw);
+
+  if (!parsed.success) {
+    throw new Error(describeIssues(parsed.error, "embeddings"));
+  }
+
+  const vectors: (number[] | undefined)[] = new Array<number[] | undefined>(expectedCount).fill(undefined);
+
+  for (const item of parsed.data.data) {
+    if (item.index >= expectedCount || vectors[item.index] !== undefined) {
+      throw new Error("The embeddings answer does not match the inputs that were sent");
+    }
+
+    vectors[item.index] = item.embedding;
+  }
+
+  if (vectors.some((vector) => vector === undefined)) {
+    throw new Error("The embeddings answer does not match the inputs that were sent");
+  }
+
+  const usage = parsed.data.usage;
+
+  return {
+    vectors: vectors as number[][],
+    usage: usage ? { promptTokens: usage.prompt_tokens, costUsd: usage.cost ?? null } : null,
+  };
+}
 
 /** Null when the answer carried no usable usage block; the call itself still counts as answered. */
 export function parseTokenUsage(raw: unknown): ReportedUsage | null {

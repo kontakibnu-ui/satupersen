@@ -1,16 +1,18 @@
-import { BookOpen, ChevronRight, Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BinderSheet, SectionHead } from "@/components/notebook";
+import { SectionHead } from "@/components/notebook";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { isValidTimeZone, todayKey } from "@/lib/dates";
+import { nextReviewLine, questionCount, reviewDeck, type DeckQuestion } from "@/lib/study/deck";
 import { canAddMaterial } from "@/lib/study/limits";
 import { materialState, reviewDayLabel, type MaterialState } from "@/lib/study/schedule";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 import { BookShelf, BookShelfUnavailable, type ShelfBook } from "./book-shelf";
+import { ReviewDeck } from "./review-deck";
+import { StepDots } from "./step-dots";
 
 export const metadata: Metadata = {
   title: "Belajar · Satu Persen",
@@ -32,10 +34,12 @@ function statusLine(state: MaterialState, today: string): string {
 }
 
 /**
- * Belajar (PRD.md LEARN-1, LEARN-5; DESIGN.md §2, §6, §8). The focus is "Review
- * hari ini" when something is due, otherwise the list of materials. "Tambah
- * materi" is the primary button only while there is no material; after that it
- * is a link, or the free plan's note when the one material is used.
+ * Belajar (PRD.md LEARN-1, LEARN-5; DESIGN.md §2, §6, §20). The focus is "Review
+ * hari ini", a row of sticky notes, when something is due; otherwise the list of
+ * materials. "Tambah materi" is the primary button only while there is no
+ * material; after that it is a link, or the free plan's note when the one
+ * material is used. From 1024 px the page takes the 1040 px frame: the notes
+ * across the top, Materimu and Ruang baca side by side below.
  *
  * Everything is read with the user's session, so row level security keeps other
  * users out; "today" is the profile's local day.
@@ -56,10 +60,10 @@ export default async function LearnPage() {
       .select("id, title, status")
       .eq("user_id", userId)
       .order("created_at", { ascending: false }),
-    supabase.from("study_questions").select("material_id, due_date").eq("user_id", userId),
+    supabase.from("study_questions").select("material_id, position, prompt, step, due_date").eq("user_id", userId),
     supabase
       .from("books")
-      .select("id, title, format, size_bytes, progress, status")
+      .select("id, title, format, size_bytes, progress, status, opened_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false }),
     // Read on its own, so the materials still load if Ruang baca's column is missing.
@@ -84,9 +88,8 @@ export default async function LearnPage() {
     size_bytes: number;
     progress: number | string | null;
     status: "uploading" | "ready";
+    opened_at: string | null;
   }[];
-  // Uploads in flight count against the room, as they do in the database (READ-2).
-  const usedBookBytes = bookRows.reduce((sum, book) => sum + Number(book.size_bytes), 0);
   const shelf = shelfError ? (
     <BookShelfUnavailable />
   ) : (
@@ -99,10 +102,11 @@ export default async function LearnPage() {
           format: book.format,
           sizeBytes: Number(book.size_bytes),
           progress: book.progress === null ? null : Number(book.progress),
+          openedAt: book.opened_at,
         }))}
       plan={profileResult.data?.plan === "premium" ? "premium" : "free"}
       booksCreated={Number(bookCountResult.data?.books_created ?? 0)}
-      usedBytes={usedBookBytes}
+      userId={userId}
     />
   );
 
@@ -112,19 +116,31 @@ export default async function LearnPage() {
   const today = todayKey(timeZone);
   const canAdd = canAddMaterial(plan, Number(profile?.study_materials_created ?? 0));
 
+  const questions: DeckQuestion[] = (
+    (questionsResult.data ?? []) as { material_id: string; position: number; prompt: string; step: number; due_date: string | null }[]
+  ).map((question) => ({
+    materialId: question.material_id,
+    position: question.position,
+    prompt: question.prompt,
+    step: question.step,
+    dueDate: question.due_date,
+  }));
   const dueDatesByMaterial = new Map<string, (string | null)[]>();
 
-  for (const question of questionsResult.data ?? []) {
-    const list = dueDatesByMaterial.get(question.material_id as string) ?? [];
-    list.push(question.due_date as string | null);
-    dueDatesByMaterial.set(question.material_id as string, list);
+  for (const question of questions) {
+    const list = dueDatesByMaterial.get(question.materialId) ?? [];
+    list.push(question.dueDate);
+    dueDatesByMaterial.set(question.materialId, list);
   }
 
-  const materials = ((materialsResult.data ?? []) as MaterialRow[]).map((material) => ({
+  const materialRows = (materialsResult.data ?? []) as MaterialRow[];
+  const materials = materialRows.map((material) => ({
     ...material,
     state: materialState(material.status, dueDatesByMaterial.get(material.id) ?? [], today),
   }));
-  const due = materials.filter((material) => material.state.kind === "due");
+  // Only what the notes show goes to the browser: no answers, no other questions.
+  const deck = reviewDeck(materialRows, questions, today);
+  const dueTotal = deck.reduce((sum, note) => sum + note.dueCount, 0);
 
   const addLink = canAdd ? (
     <Link href="/learn/new" className={buttonVariants({ variant: "link", className: "gap-2 text-sm font-semibold text-primary" })}>
@@ -141,11 +157,11 @@ export default async function LearnPage() {
   );
 
   return (
-    <main className="py-6 md:py-10">
+    <main data-split="" className="py-6 md:py-10">
       <PageHeader title="Belajar" description="Biar materi nempel, bukan cuma lewat." />
 
       {materials.length === 0 ? (
-        <Card as="div" className="mt-6">
+        <Card as="div" className="mt-6 lg:max-w-[640px]">
           <CardHeader title="Cara kerjanya" icon={BookOpen} />
           <ol className="mt-4 flex flex-col gap-3">
             {[
@@ -176,54 +192,46 @@ export default async function LearnPage() {
       ) : null}
 
       {materials.length === 0 ? (
-        shelf
+        <div className="lg:max-w-[640px]">{shelf}</div>
       ) : (
         <>
-          {due.length > 0 ? (
-            <BinderSheet className="mt-6" aria-labelledby="review-today">
-              <SectionHead id="review-today" title="Review hari ini" aside={`${due.length} materi`} />
-              <MaterialLinks materials={due} today={today} hash="#review" lastRule={false} />
-            </BinderSheet>
+          {deck.length > 0 ? (
+            <section className="mt-6" aria-labelledby="review-today">
+              <SectionHead id="review-today" title="Review hari ini" aside={questionCount(dueTotal)} />
+              <ReviewDeck notes={deck} nextLine={nextReviewLine(materialRows, questions, today)} />
+            </section>
           ) : null}
 
-          <section className="mt-6" aria-labelledby="my-materials">
-            <SectionHead id="my-materials" title="Materimu" aside={`${materials.length} materi`} />
-            <MaterialLinks materials={materials} today={today} />
-            {addLink}
-          </section>
+          <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-12">
+            <section className="mt-6" aria-labelledby="my-materials">
+              <SectionHead id="my-materials" title="Materimu" aside={`${materials.length} materi`} />
+              <MaterialLinks materials={materials} today={today} />
+              {addLink}
+            </section>
 
-          {shelf}
+            {shelf}
+          </div>
         </>
       )}
     </main>
   );
 }
 
-/** Rows of 56 px on pale rules (§14.3 "Kepala bagian"); on a binder sheet the last one has no rule. */
-function MaterialLinks({
-  materials,
-  today,
-  hash = "",
-  lastRule = true,
-}: {
-  materials: (MaterialRow & { state: MaterialState })[];
-  today: string;
-  hash?: string;
-  lastRule?: boolean;
-}) {
+/** Rows of 56 px on pale rules (§14.3 "Kepala bagian"), each ending in the material's three steps (§20). */
+function MaterialLinks({ materials, today }: { materials: (MaterialRow & { state: MaterialState })[]; today: string }) {
   return (
     <ul className="flex flex-col">
       {materials.map((material) => (
-        <li key={material.id} className={cn("border-b border-rule", !lastRule && "last:border-b-0")}>
+        <li key={material.id} className="border-b border-rule">
           <Link
-            href={`/learn/${material.id}${hash}`}
+            href={`/learn/${material.id}`}
             className="flex min-h-14 items-center gap-3 py-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-base font-semibold text-text">{material.title}</span>
               <span className="block text-sm text-text-muted">{statusLine(material.state, today)}</span>
             </span>
-            <ChevronRight aria-hidden="true" size={18} strokeWidth={1.6} className="shrink-0 text-text-muted" />
+            <StepDots state={material.state.kind} />
           </Link>
         </li>
       ))}

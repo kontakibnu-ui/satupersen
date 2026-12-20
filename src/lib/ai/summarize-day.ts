@@ -8,7 +8,7 @@ import {
   summarizeDay,
   type TokenUsage,
 } from "@/lib/ai/openrouter";
-import type { PromptGoal } from "@/lib/ai/prompts";
+import type { PromptGoal, PromptPlan } from "@/lib/ai/prompts";
 import { computeDailyScore, dailyDeltaPoints } from "@/lib/ai/scoring";
 import { recordUsage, tokensUsedThisMonth } from "@/lib/ai/usage";
 import { endOfMonthKey, startOfMonthKey } from "@/lib/dates";
@@ -16,6 +16,7 @@ import { monthTotals, spentOnDay } from "@/lib/expenses";
 import { loadDayGoals, loadGoalsForAnalysis, type TodayGoal } from "@/lib/goals/data";
 import { type CheckedGoalDay, checkGoalReadings, type GoalRef, goalRefs, isStepDone } from "@/lib/goals/progress";
 import { loadEffectiveBudget, loadMoneyRows } from "@/lib/money";
+import { loadPlansOfDay, type PlanView } from "@/lib/plans-data";
 import { comparedToLabel } from "@/lib/score-delta";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -111,9 +112,20 @@ export async function summarizeUserDay(input: {
     );
   }
 
+  // PLAN-5: today's plans go to the model with the entry. An unreadable list
+  // costs only the plan part of the analysis, never the analysis itself.
+  let plans: PlanView[] = [];
+
+  try {
+    plans = await loadPlansOfDay(supabase, userId, date);
+  } catch {
+    console.error("reading plans for the analysis failed", { userId, date });
+  }
+
   // The keyword filter runs before the model, so a clear signal never waits for
-  // an AI answer, and no AI text is ever shown for it (PRD.md §7).
-  if (detectCrisis(content)) {
+  // an AI answer, and no AI text is ever shown for it (PRD.md §7). The plan
+  // titles are the user's words too, so they are read with the entry (PLAN-5).
+  if (detectCrisis([content, ...plans.map((plan) => plan.title)].join("\n"))) {
     const saved = await saveSummary({
       userId,
       date,
@@ -220,6 +232,7 @@ export async function summarizeUserDay(input: {
           habitsTotal: activeHabitIds.length,
         },
         goals: refs.map(toPromptGoal),
+        plans: toPromptPlans(plans, refs),
       },
       (usage) => usages.push(usage),
     );
@@ -375,6 +388,17 @@ export function toPromptGoal(ref: GoalRef): PromptGoal {
       done: isStepDone(step),
     })),
   };
+}
+
+/** Today's plans as the daily prompt lists them: the step a plan points at is named by its code (PLAN-5). */
+export function toPromptPlans(plans: readonly PlanView[], refs: readonly GoalRef[]): PromptPlan[] {
+  const codeOfStep = new Map(refs.flatMap((ref) => ref.steps.map(({ code, step }) => [step.id, code] as const)));
+
+  return plans.map((plan) => ({
+    title: plan.title,
+    done: plan.doneAt !== null,
+    stepCode: plan.goalStepId ? (codeOfStep.get(plan.goalStepId) ?? null) : null,
+  }));
 }
 
 /**

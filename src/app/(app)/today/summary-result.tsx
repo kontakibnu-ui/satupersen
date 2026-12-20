@@ -49,7 +49,16 @@ export type WeekDay = { date: string; label: string; score: number | null };
  *   the phrase (§14.8).
  * A lower day reads as calmly as a better one: one ink, never red.
  */
-export function SummaryResultView({ result, week }: { result: SummaryResult; week: WeekDay[] }) {
+export function SummaryResultView({
+  result,
+  week,
+  planLine = null,
+}: {
+  result: SummaryResult;
+  week: WeekDay[];
+  /** "Rencana hari ini · 2 dari 3 selesai", counted in code and never by the model (PLAN-5). */
+  planLine?: string | null;
+}) {
   const compared = result.delta !== null && result.comparedTo !== null;
   const strip = week.map((day, index) => (index === week.length - 1 ? { ...day, score: result.score } : day));
   const sentence = deltaSentenceParts(result.delta, result.comparedTo);
@@ -96,8 +105,10 @@ export function SummaryResultView({ result, week }: { result: SummaryResult; wee
         <ResultList title="Ruang untuk tumbuh" items={result.improvements} mark="ring" />
       </div>
 
+      {planLine ? <p className="mt-5 text-sm font-semibold text-text">{planLine}</p> : null}
+
       {result.tomorrowTip ? (
-        <StickyNote className="mt-7">
+        <StickyNote className={planLine ? "mt-4" : "mt-7"}>
           <h3 className="text-sm font-bold text-primary">Untuk besok</h3>
           <p className="mt-1 font-serif text-lg leading-relaxed text-text italic">{result.tomorrowTip}</p>
         </StickyNote>

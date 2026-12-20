@@ -47,7 +47,7 @@ type SummaryRow = { date: string; score: number; summary: string | null; score_r
  */
 export async function collectReportMaterial(
   admin: SupabaseClient,
-  input: { userId: string; type: ReportType; variant: "brief" | "full"; period: ReportPeriod },
+  input: { userId: string; type: Exclude<ReportType, "yearly">; variant: "brief" | "full"; period: ReportPeriod },
 ): Promise<ReportMaterial> {
   const { userId, type, variant, period } = input;
   const previous = periodBefore(type, period);

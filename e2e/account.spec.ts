@@ -2,16 +2,23 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createTestUser,
   deleteTestUser,
+  freshAffiliateCode,
   jakartaToday,
   localStackIsRunning,
   readRows,
   seedBudget,
+  seedAffiliate,
+  seedAskUsage,
+  seedCommission,
+  seedDailyPlan,
   seedDebt,
   seedDebtPayment,
   seedEntry,
   seedExpense,
   seedHabit,
   seedHabitLog,
+  seedPushDevice,
+  seedReferral,
   seedReport,
   seedSummary,
   seedWhatsAppLink,
@@ -50,13 +57,33 @@ async function fullUser(page: Page, label: string): Promise<TestUser> {
   await seedBudget(user, `${today.slice(0, 7)}-01`, 1000000);
   const debt = await seedDebt(user, { direction: "lent", personName: `Teman ${label}`, amount: 300000, date: today });
   await seedDebtPayment(user, debt, 100000, today);
+  await seedDailyPlan(user, today, `Rencana ${label}`, { done: true });
+  await seedAskUsage(user, today, 2);
   await seedSummary(user, today, { summary: `Ringkasan ${label}`, score: 70, score_reason: "alasan" });
   await seedReport(user, "weekly", "2026-10-26", "2026-11-01", { status: "done", trend: `Tren ${label}` });
   await seedWhatsAppLink(user, `628${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`);
+  await seedPushDevice(user, `https://fcm.googleapis.com/fcm/send/rahasia-${label}-${Date.now()}`);
+
+  // An affiliate code with one commission paid by an invited account (AFF-8).
+  const code = freshAffiliateCode();
+  const affiliateId = await seedAffiliate(user, code);
+  const invited = await createTestUser(`${label}-diajak`, true);
+  created.push(invited);
+  await seedReferral(invited, code);
+  await seedCommission(affiliateId, {
+    referredUserId: invited.id,
+    months: 6,
+    baseAmount: 129_000,
+    amount: 25_800,
+    createdAt: new Date().toISOString(),
+  });
+  affiliateIds.set(user.id, { affiliateId, invited });
 
   await signIn(page.context(), user);
   return user;
 }
+
+const affiliateIds = new Map<string, { affiliateId: string; invited: TestUser }>();
 
 const OWNED_TABLES: [string, string][] = [
   ["profiles", "id"],
@@ -71,6 +98,11 @@ const OWNED_TABLES: [string, string][] = [
   ["ai_usage", "user_id"],
   ["debts", "user_id"],
   ["debt_payments", "user_id"],
+  ["daily_plans", "user_id"],
+  ["ask_usage", "user_id"],
+  ["push_subscriptions", "user_id"],
+  ["push_settings", "user_id"],
+  ["affiliates", "user_id"],
 ];
 
 test("export: semua data milik sendiri dalam satu berkas JSON, tanpa data orang lain (PRD §7)", async ({ page }) => {
@@ -106,10 +138,31 @@ test("export: semua data milik sendiri dalam satu berkas JSON, tanpa data orang 
     expect.objectContaining({ direction: "lent", person_name: "Teman pemilik", amount: 300000, settled_on: null }),
   ]);
   expect(data.debt_payments).toEqual([expect.objectContaining({ debt_id: data.debts[0].id, amount: 100000, date: today })]);
+  expect(data.daily_plans).toEqual([expect.objectContaining({ date: today, title: "Rencana pemilik", source: "manual" })]);
+  expect(data.daily_plans[0].done_at).not.toBeNull();
+  // The search index of Tanya diary-mu is derived data (PRD §7, ASK-14): not in the file, neither the word index,
+  // the freshness mark, nor the vectors of the search by meaning, and neither is the quota counter.
+  expect(data.entries[0]).not.toHaveProperty("search");
+  expect(data.entries[0]).not.toHaveProperty("content_hash");
+  expect(data).not.toHaveProperty("entry_chunks");
+  expect(data).not.toHaveProperty("ask_usage");
   expect(data.budgets).toEqual([expect.objectContaining({ amount: 1000000 })]);
   expect(data.daily_summaries).toEqual([expect.objectContaining({ summary: "Ringkasan pemilik", score: 70 })]);
   expect(data.reports).toEqual([expect.objectContaining({ type: "weekly" })]);
   expect(data.whatsapp).toEqual(expect.objectContaining({ opted_in: true }));
+  // Notifikasi (NOTIF-8): the switches and when a device was turned on, never its address or keys.
+  expect(data.push_settings).toEqual([expect.objectContaining({ results: true, plan_morning: true, write_evening: true })]);
+  expect(data.push_devices).toEqual([{ created_at: expect.any(String), last_sent_at: null }]);
+  expect(raw).not.toContain("rahasia-pemilik");
+  expect(raw).not.toContain("kunci-uji");
+  // Afiliasi (AFF-8): the code and its commissions, never who paid.
+  expect(data.affiliate).toEqual([expect.objectContaining({ code: expect.any(String), status: "active" })]);
+  expect(data.affiliate_commissions).toEqual([
+    expect.objectContaining({ plan_months: 6, base_amount: 129_000, amount: 25_800, status: "earned" }),
+  ]);
+  expect(data.affiliate_commissions[0]).not.toHaveProperty("referred_user_id");
+  expect(raw).not.toContain(affiliateIds.get(mine.id)!.invited.id);
+  expect(raw).not.toContain(affiliateIds.get(mine.id)!.invited.email);
   expect(data.profile).toEqual(expect.objectContaining({ plan: "premium" }));
 
   // Another user's words, and the ids that point into the database, are not in the file.
@@ -149,6 +202,11 @@ test("hapus akun: kata konfirmasi wajib, lalu seluruh data hilang dan tidak bisa
   for (const [table, column] of OWNED_TABLES) {
     expect(await readRows(table, `${column}=eq.${user.id}`), `${table} harus kosong`).toEqual([]);
   }
+
+  // The affiliate's commissions go too, unpaid ones included (AFF-8, user 2026-12-19).
+  const { affiliateId } = affiliateIds.get(user.id)!;
+  expect(await readRows("affiliate_commissions", `affiliate_id=eq.${affiliateId}`)).toEqual([]);
+  expect(await readRows("referrals", `affiliate_id=eq.${affiliateId}`)).toEqual([]);
 
   const reached = await page.goto("/settings");
   expect(reached?.url()).toMatch(/\/login/);

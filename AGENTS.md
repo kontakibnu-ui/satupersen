@@ -60,9 +60,10 @@ Jika salah satu tidak bisa dipenuhi, tugas **belum selesai**. Jangan mencentang.
 | Scheduler | Supabase `pg_cron` + `pg_net` memanggil `POST /api/cron/tick` tiap 15 menit dengan header `Authorization: Bearer $CRON_SECRET`. Jangan pakai Vercel Cron (paket gratis dibatasi; verifikasi sebelum mengubah keputusan ini). |
 | Hosting | Vercel |
 | WhatsApp | WhatsApp Cloud API resmi Meta. Gateway tidak resmi dilarang. |
+| Web push | Standar Web Push dengan kunci VAPID, dikirim dari server lewat paket npm `web-push` (disetujui user 2026-12-11). Service worker hanya untuk push, tanpa cache offline. |
 | Pembayaran | **Belum diputuskan** (§7). |
 
-**Env var** (semua wajib ada di `.env.example` tanpa nilai): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENROUTER_API_KEY`, `AI_MODEL_DAILY`, `AI_MODEL_CHAT`, `AI_MODEL_REPORT`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_REMINDER_TEMPLATE`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`.
+**Env var** (semua wajib ada di `.env.example` tanpa nilai): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENROUTER_API_KEY`, `AI_MODEL_DAILY`, `AI_MODEL_CHAT`, `AI_MODEL_REPORT`, `AI_MODEL_EMBED`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_REMINDER_TEMPLATE`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (tiga terakhir untuk web push, disetujui user 2026-12-11). `AI_MODEL_EMBED` untuk pencarian makna di Tanya diary-mu (disetujui user 2026-12-20); kosong berarti pencarian kata saja.
 
 Jika env model AI kosong, fitur AI menampilkan error konfigurasi yang jelas. **Jangan** membuat fallback palsu atau memilih model sendiri.
 
@@ -83,6 +84,9 @@ src/lib/whatsapp/  client.ts, handlers.ts, signature.ts
 src/lib/supabase/  server.ts, client.ts, admin.ts
 src/lib/study/             Belajar: jadwal review dan kuota (fungsi murni, dites), aturan input
 src/lib/goals/             Tujuan: persen dari langkah dan pemeriksaan usulan AI (fungsi murni, dites), aturan isian, pembaca data
+src/lib/ask/              Tanya diary-mu: kata kunci dari pertanyaan, potongan dan sumber, kuota (fungsi murni, dites), pemotong entri dan pencarian makna (chunks.ts, semantic.ts), dan alur satu pertanyaan (answer.ts)
+src/lib/reports/yearly*.ts Laporan tahunan: angka dan pilihan ringkasan (yearly-stats.ts, dites) dan pembaca data (yearly.ts)
+src/lib/feelings.ts        kata mood dan energi, dipakai Hari Ini dan Riwayat
 src/lib/rate-limit.ts      rate limit per user lewat tabel rate_limits (PRD RATE-1)
 src/lib/dates.ts
 src/lib/entries.ts         aturan entri yang dipakai klien dan server (mis. batas karakter)
@@ -92,6 +96,8 @@ src/lib/statement.ts       Dari e-statement (EXP-9): baris dari PDF, penyamaran,
 src/lib/money-analysis.ts  Analisa uang (EXP-10): angka grafik laju dan kategori, masukan AI (fungsi murni, dites)
 src/lib/debts.ts           Hutang & piutang (EXP-11): sisa, lunas, kalimat jatuh tempo, aturan isian (fungsi murni, dites)
 src/lib/debts-data.ts      Hutang & piutang: pembaca data untuk layar
+src/lib/plans.ts           Rencana hari ini (PLAN): aturan isian, tawaran dari kemarin, kalimat hitungan (fungsi murni, dites)
+src/lib/plans-data.ts      Rencana hari ini: pembaca data untuk layar dan analisa harian
 vendor/sheetjs/            salinan SheetJS 0.20.3 dari CDN resmi SheetJS untuk membaca Excel di browser (lihat README; npm 12 menolak paket dari URL); bukan paket npm
 scripts/copy-ocr-assets.mjs  menyalin mesin OCR dan data bahasa dari node_modules ke public/ocr (tidak di-commit) sebelum dev dan build
 src/lib/books/             Ruang baca: aturan file dan kuota (fungsi murni, dites), cache salinan di browser

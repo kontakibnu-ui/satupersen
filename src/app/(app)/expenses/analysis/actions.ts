@@ -1,5 +1,6 @@
 "use server";
 
+import { releaseFeatureUse, reserveFeatureUse } from "@/lib/ai/feature-quota";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { tokenStanding } from "@/config/plans";
@@ -128,12 +129,20 @@ export async function analyzeMoney(input: { month: string }): Promise<MoneyAnaly
     return { ok: false, message: TOKEN_CAP };
   }
 
+  const use = await reserveFeatureUse({ userId: context.userId, plan: context.plan, feature: "money", today });
+
+  if (!use.ok) {
+    return use;
+  }
+
   const usages: TokenUsage[] = [];
   let written: Awaited<ReturnType<typeof writeMoneyAnalysis>>;
 
   try {
     written = await writeMoneyAnalysis(promptInput, (usage) => usages.push(usage));
   } catch (error) {
+    await releaseFeatureUse(context.userId, "money", today);
+
     if (error instanceof AiConfigError) {
       return { ok: false, message: NOT_CONFIGURED };
     }

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GeneratedReport } from "@/lib/ai/openrouter";
-import type { ReportPromptInput } from "@/lib/ai/prompts";
+import type { ReportPromptInput, YearlyPromptInput } from "@/lib/ai/prompts";
+import type { FullReportText } from "@/lib/ai/schemas";
 import { isValidTimeZone } from "@/lib/dates";
 import { collectReportMaterial } from "@/lib/reports/data";
 import {
@@ -10,9 +11,10 @@ import {
   type ReportPeriod,
   type ReportType,
 } from "@/lib/reports/period";
+import { collectYearlyMaterial } from "@/lib/reports/yearly";
 
 /**
- * The report part of the scheduled tick (REPORT-1, REPORT-2, REPORT-4).
+ * The report part of the scheduled tick (REPORT-1, REPORT-2, REPORT-4, REPORT-5).
  *
  * It is idempotent without any memory of its own. Every (user, type, period)
  * has one row in `reports`, protected by the UNIQUE constraint. A run claims a
@@ -26,13 +28,23 @@ import {
 /** `userId` is who the tokens of the report are recorded against (PRD.md §8). */
 export type ReportGenerator = (input: ReportPromptInput, userId: string) => Promise<GeneratedReport>;
 
+/** The yearly report has its own prompt and its own words (REPORT-5, REPORT-6). */
+export type YearlyReportGenerator = (
+  input: YearlyPromptInput,
+  userId: string,
+) => Promise<{ text: FullReportText; model: string }>;
+
 export type RunReportsOptions = {
   /** Service role client: the tick has no user session. */
   admin: SupabaseClient;
   now: Date;
   generate: ReportGenerator;
+  /** Without it no yearly report is considered, so a caller that cannot write one never claims one. */
+  generateYearly?: YearlyReportGenerator;
   /** Most reports written in one run, so one tick stays inside the request time limit. */
   maxGenerations?: number;
+  /** Told about each user whose report was written just now, for the notification (NOTIF-2). */
+  onGenerated?: (userId: string) => void;
 };
 
 export type RunReportsSummary = {
@@ -72,7 +84,7 @@ export async function runReports(options: RunReportsOptions): Promise<RunReports
   const limit = options.maxGenerations ?? DEFAULT_MAX_GENERATIONS;
   const summary: RunReportsSummary = { considered: 0, generated: 0, skipped: 0, failed: 0 };
 
-  const candidates = await findCandidates(admin, now);
+  const candidates = await findCandidates(admin, now, options.generateYearly !== undefined);
   summary.considered = candidates.length;
 
   const existing = await loadExisting(admin, candidates);
@@ -106,11 +118,15 @@ export async function runReports(options: RunReportsOptions): Promise<RunReports
 
   for (let start = 0; start < claimed.length; start += PARALLEL_GENERATIONS) {
     const batch = claimed.slice(start, start + PARALLEL_GENERATIONS);
-    const outcomes = await Promise.all(batch.map((item) => produce(admin, item, generate)));
+    const outcomes = await Promise.all(batch.map((item) => produce(admin, item, generate, options.generateYearly)));
 
-    for (const outcome of outcomes) {
+    outcomes.forEach((outcome, index) => {
       summary[outcome] += 1;
-    }
+
+      if (outcome === "generated") {
+        options.onGenerated?.(batch[index].candidate.userId);
+      }
+    });
   }
 
   return summary;
@@ -119,7 +135,7 @@ export async function runReports(options: RunReportsOptions): Promise<RunReports
 const rowKey = (userId: string, type: string, periodStart: string) => `${userId}|${type}|${periodStart}`;
 
 /** Users whose own clock says a report window is open right now. */
-async function findCandidates(admin: SupabaseClient, now: Date): Promise<Candidate[]> {
+async function findCandidates(admin: SupabaseClient, now: Date, withYearly: boolean): Promise<Candidate[]> {
   const candidates: Candidate[] = [];
 
   for (let from = 0; ; from += PROFILE_PAGE) {
@@ -142,8 +158,9 @@ async function findCandidates(admin: SupabaseClient, now: Date): Promise<Candida
       const moment = localMoment(now, profile.timezone as string);
       const plan = profile.plan === "premium" ? "premium" : "free";
 
-      // REPORT-4: everyone gets the short weekly report; the monthly one is premium.
-      const types: ReportType[] = plan === "premium" ? ["weekly", "monthly"] : ["weekly"];
+      // REPORT-4: everyone gets the short weekly report; the monthly one is premium, and so is the yearly one (REPORT-5).
+      const types: ReportType[] =
+        plan === "premium" ? (withYearly ? ["weekly", "monthly", "yearly"] : ["weekly", "monthly"]) : ["weekly"];
 
       for (const type of types) {
         if (isReportWindowOpen(type, moment)) {
@@ -246,6 +263,7 @@ async function produce(
   admin: SupabaseClient,
   item: { candidate: Candidate; attempts: number },
   generate: ReportGenerator,
+  generateYearly: YearlyReportGenerator | undefined,
 ): Promise<"generated" | "skipped" | "failed"> {
   const { candidate } = item;
   const where = {
@@ -263,6 +281,14 @@ async function produce(
   };
 
   try {
+    if (candidate.type === "yearly") {
+      if (!generateYearly) {
+        throw new Error("No yearly report writer was given");
+      }
+
+      return await produceYearly(admin, candidate, generateYearly, save);
+    }
+
     const variant = candidate.plan === "premium" ? "full" : "brief";
     const material = await collectReportMaterial(admin, {
       userId: candidate.userId,
@@ -302,4 +328,35 @@ async function produce(
     await save({ status: "failed", attempts: item.attempts + 1 });
     return "failed";
   }
+}
+
+/** The yearly report (REPORT-5, REPORT-6): thin years are skipped, and the words come from their own prompt. */
+async function produceYearly(
+  admin: SupabaseClient,
+  candidate: Candidate,
+  generateYearly: YearlyReportGenerator,
+  save: (content: Record<string, unknown>) => Promise<void>,
+): Promise<"generated" | "skipped"> {
+  const material = await collectYearlyMaterial(admin, { userId: candidate.userId, period: candidate.period });
+
+  if (!material.enoughData) {
+    await save({ status: "skipped", reason: "too_few_scored_days" });
+    return "skipped";
+  }
+
+  const written = await generateYearly(material.prompt, candidate.userId);
+
+  await save({
+    status: "done",
+    variant: "full",
+    ...material.numbers,
+    trend: written.text.trend,
+    focus: written.text.focus,
+    patterns: written.text.patterns,
+    // Linked areas only with enough days in both (REPORT-3); the code enforces it even if the model ignores it.
+    insights: material.crossAreaAllowed ? written.text.insights : [],
+    model: written.model,
+  });
+
+  return "generated";
 }

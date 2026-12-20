@@ -8,6 +8,7 @@ import {
   periodLength,
   previousMonth,
   previousWeek,
+  previousYear,
 } from "@/lib/reports/period";
 
 describe("previousWeek (REPORT-1)", () => {
@@ -104,5 +105,42 @@ describe("formatPeriodLabel", () => {
 
   it("writes a month by its name", () => {
     expect(formatPeriodLabel("monthly", { start: "2026-10-01", end: "2026-10-31" })).toBe("Oktober 2026");
+  });
+});
+
+describe("laporan tahunan (REPORT-5)", () => {
+  it("previousYear: seluruh tahun kalender sebelumnya, dari hari mana pun di tahun ini", () => {
+    expect(previousYear("2027-01-01")).toEqual({ start: "2026-01-01", end: "2026-12-31" });
+    expect(previousYear("2027-08-20")).toEqual({ start: "2026-01-01", end: "2026-12-31" });
+    expect(periodFor("yearly", "2027-01-03")).toEqual({ start: "2026-01-01", end: "2026-12-31" });
+  });
+
+  it("periodBefore: tahun sebelumnya lagi, dan panjangnya mengikuti tahun kabisat", () => {
+    const year = periodFor("yearly", "2029-01-01");
+
+    expect(periodBefore("yearly", year)).toEqual({ start: "2027-01-01", end: "2027-12-31" });
+    expect(periodLength(year)).toBe(366);
+    expect(periodLength(periodFor("yearly", "2027-01-01"))).toBe(365);
+  });
+
+  it("jendela: buka 1 Januari pukul 07:00, tetap buka tujuh hari, lalu tutup", () => {
+    const open = (day: string, minuteOfDay: number) => isReportWindowOpen("yearly", { day, minuteOfDay });
+
+    expect(open("2027-01-01", 6 * 60 + 59)).toBe(false);
+    expect(open("2027-01-01", 7 * 60)).toBe(true);
+    expect(open("2027-01-08", 3 * 60)).toBe(true);
+    expect(open("2027-01-09", 12 * 60)).toBe(false);
+    expect(open("2027-06-15", 8 * 60)).toBe(false);
+    // 31 December is the last day of the year, not the start of the next.
+    expect(open("2026-12-31", 8 * 60)).toBe(false);
+  });
+
+  it("jendela mingguan dan bulanan tidak berubah: tetap dua hari susulan", () => {
+    expect(isReportWindowOpen("monthly", { day: "2027-01-03", minuteOfDay: 600 })).toBe(true);
+    expect(isReportWindowOpen("monthly", { day: "2027-01-04", minuteOfDay: 600 })).toBe(false);
+  });
+
+  it("label: hanya tahunnya", () => {
+    expect(formatPeriodLabel("yearly", { start: "2026-01-01", end: "2026-12-31" })).toBe("2026");
   });
 });

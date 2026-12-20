@@ -1,10 +1,12 @@
-import { ChevronRight, Clock, Download, FileText, MessageCircle, ShieldCheck, Ticket } from "lucide-react";
+import { WHATSAPP_VISIBLE } from "@/config/features";
+import { Bell, ChevronRight, Clock, Download, FileText, MessageCircle, ShieldCheck, Ticket, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Chip } from "@/components/ui/card";
 import { monthlyStanding } from "@/lib/ai/usage";
 import { indonesianZoneName, isValidTimeZone } from "@/lib/dates";
+import { pushPublicKey } from "@/lib/push/send";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isWhatsAppConfigured } from "@/lib/whatsapp/client";
 import { AccountData } from "./account-data";
@@ -29,9 +31,14 @@ export default async function SettingsPage() {
     throw new Error("Halaman ini butuh sesi yang masih berlaku");
   }
 
-  const [{ data: profile, error }, { data: link, error: linkError }] = await Promise.all([
+  const [
+    { data: profile, error },
+    { data: link, error: linkError },
+    { count: devices, error: devicesError },
+  ] = await Promise.all([
     supabase.from("profiles").select("name, timezone, plan").eq("id", userId).maybeSingle(),
     supabase.from("whatsapp_links").select("verified_at").eq("user_id", userId).maybeSingle(),
+    supabase.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", userId),
   ]);
 
   if (error) {
@@ -47,11 +54,8 @@ export default async function SettingsPage() {
   const timeZone = isValidTimeZone(savedZone) ? savedZone : "Asia/Jakarta";
   const standing = await monthlyStanding(supabase, userId, plan, timeZone);
 
-  const quotaDetail = !standing.known
-    ? "Kuota AI bulan ini belum bisa dibaca"
-    : standing.overCap
-      ? "Kuota AI bulan ini sudah habis"
-      : `Kuota AI ${standing.percent}% terpakai bulan ini`;
+  // Said only when it matters. Each feature has its own daily allowance; this is the monthly guard.
+  const quotaDetail = standing.known && standing.overCap ? "Kuota AI bulan ini sudah habis" : undefined;
 
   // A failed read of the link must not hide sign out and delete, so it is said in the row instead.
   const whatsappStatus = linkError
@@ -61,6 +65,14 @@ export default async function SettingsPage() {
       : isWhatsAppConfigured()
         ? "Belum terhubung"
         : "Segera dibuka";
+
+  const notificationStatus = !pushPublicKey()
+    ? "Segera dibuka"
+    : devicesError
+      ? "Belum terbaca"
+      : devices
+        ? `${devices} perangkat`
+        : "Mati";
 
   return (
     <main className="py-6 md:py-10">
@@ -92,21 +104,8 @@ export default async function SettingsPage() {
             title="Paket"
             detail={quotaDetail}
             value={<Chip tone={plan === "premium" ? "primary" : "neutral"}>{plan === "premium" ? "Premium" : "Gratis"}</Chip>}
-          >
-            {standing.known ? (
-              <span
-                role="meter"
-                aria-label="Kuota AI bulan ini"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={standing.percent}
-                aria-valuetext={`${standing.percent}% terpakai`}
-                className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
-              >
-                <span className="block h-full rounded-full bg-primary" style={{ width: `${standing.percent}%` }} />
-              </span>
-            ) : null}
-          </SettingsRow>
+          />
+          <SettingsRow href="/settings/affiliate" icon={Users} title="Afiliasi" />
         </SettingsGroup>
 
         <SettingsGroup id="group-settings" title="Pengaturan">
@@ -116,7 +115,10 @@ export default async function SettingsPage() {
             title="Zona waktu"
             value={indonesianZoneName(timeZone) ?? timeZone}
           />
-          <SettingsRow href="/settings/whatsapp" icon={MessageCircle} title="WhatsApp" value={whatsappStatus} />
+          <SettingsRow href="/settings/notifications" icon={Bell} title="Notifikasi" value={notificationStatus} />
+          {WHATSAPP_VISIBLE ? (
+            <SettingsRow href="/settings/whatsapp" icon={MessageCircle} title="WhatsApp" value={whatsappStatus} />
+          ) : null}
         </SettingsGroup>
 
         <SettingsGroup id="group-data" title="Data dan privasi">
@@ -126,7 +128,7 @@ export default async function SettingsPage() {
         </SettingsGroup>
       </div>
 
-      <AccountData />
+      <AccountData userId={userId} />
     </main>
   );
 }

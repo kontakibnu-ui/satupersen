@@ -8,7 +8,7 @@ import { forgetBook } from "@/lib/books/cache";
 import { callAction } from "@/lib/call-action";
 
 /**
- * Deleting a book and its file (READ-10; DESIGN.md §6 "Pembaca", like "Hapus
+ * Deleting a book, from the record and from this device (READ-10; DESIGN.md §6 "Pembaca", like "Hapus
  * materi"): a small danger link at the bottom of the Aa panel, confirmed in
  * place. On the free plan the confirmation says the slot does not come back.
  */
@@ -54,10 +54,10 @@ export function DeleteBook({
 
   return (
     <div className="rounded-[14px] border border-border bg-surface p-4">
-      <p className="text-base text-text">Hapus “{title}” beserta filenya? Ini tidak bisa dibatalkan.</p>
+      <p className="text-base text-text">Hapus “{title}” dari Ruang baca? Ini tidak bisa dibatalkan.</p>
       {isFree ? (
         <p className="mt-2 text-sm text-text-muted">
-          Paket gratis hanya bisa mengunggah 1 buku, jadi setelah dihapus kamu tidak bisa mengunggah buku baru.
+          Paket gratis hanya memuat 1 buku, jadi setelah dihapus kamu tidak bisa menambah buku baru.
         </p>
       ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-3">

@@ -2,7 +2,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { summarizeUserDay } from "@/lib/ai/summarize-day";
 import { sweepOrphanBookFiles } from "@/lib/books/sweep";
-import { meteredReport } from "@/lib/ai/usage";
+import { meteredReport, meteredYearlyReport } from "@/lib/ai/usage";
+import { runPush } from "@/lib/push/run";
+import type { ReadyKind } from "@/lib/push/schedule";
+import { pushPublicKey, sendPush } from "@/lib/push/send";
 import { runReports } from "@/lib/reports/run";
 import { expireEndedPremiums } from "@/lib/subscription";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -52,7 +55,16 @@ export async function POST(request: Request) {
     // First, so a period that just ended does not get one more premium report.
     const expiredPremiums = await expireEndedPremiums(admin, now);
 
-    const reports = await runReports({ admin, now, generate: meteredReport });
+    // Whose result is finished in this very tick; only they get "sudah jadi" at the end of it (NOTIF-2).
+    const ready = new Map<string, ReadyKind>();
+
+    const reports = await runReports({
+      admin,
+      now,
+      generate: meteredReport,
+      generateYearly: meteredYearlyReport,
+      onGenerated: (userId) => ready.set(userId, "report"),
+    });
 
     // Book files left behind by an account deleted outside the app (lib/books/sweep.ts).
     const orphanBookFiles = await sweepOrphanBookFiles(admin);
@@ -72,10 +84,22 @@ export async function POST(request: Request) {
             }),
           send: sendTextMessage,
           appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+          onReady: (userId) => ready.set(userId, "analysis"),
         })
       : null;
 
-    return NextResponse.json({ ok: true, expiredPremiums, reports, orphanBookFiles, autoSummaries });
+    // Last, because it tells people about what the steps above just made.
+    const notifications = pushPublicKey()
+      ? await runPush({
+          admin,
+          now,
+          ready,
+          send: sendPush,
+          whatsAppReminders: isWhatsAppConfigured() && Boolean(process.env.WHATSAPP_REMINDER_TEMPLATE?.trim()),
+        })
+      : null;
+
+    return NextResponse.json({ ok: true, expiredPremiums, reports, orphanBookFiles, autoSummaries, notifications });
   } catch (error) {
     console.error("tick failed", { kind: (error as Error).name });
 

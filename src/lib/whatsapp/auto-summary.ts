@@ -30,6 +30,8 @@ export type AutoSummaryDeps = {
   appUrl: string;
   /** Most summaries written in one run, so one tick stays inside the request time limit. */
   maxSummaries?: number;
+  /** Told about each user whose analysis was written just now, never for a crisis day (NOTIF-2). */
+  onReady?: (userId: string) => void;
 };
 
 export type AutoSummaryResult = { considered: number; summarized: number; sent: number; failed: number };
@@ -162,8 +164,14 @@ async function summariseOne(
     return "failed";
   }
 
-  // A crisis day is shown with the fixed text on the web; nothing is pushed to the chat.
-  if (outcome.kind === "crisis" || !isWithinServiceWindow(link.last_inbound_at, deps.now)) {
+  // A crisis day is shown with the fixed text on the web; nothing is pushed to the chat or as a notification.
+  if (outcome.kind === "crisis") {
+    return "summarized";
+  }
+
+  deps.onReady?.(link.user_id);
+
+  if (!isWithinServiceWindow(link.last_inbound_at, deps.now)) {
     return "summarized";
   }
 

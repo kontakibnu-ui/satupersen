@@ -1,3 +1,4 @@
+import { WHATSAPP_VISIBLE } from "../src/config/features";
 import { expect, test, type Page } from "@playwright/test";
 import {
   applyColorScheme,
@@ -48,6 +49,7 @@ let progress: TestUser | undefined;
 let progressPremium: TestUser | undefined;
 let spender: TestUser | undefined;
 let reporter: TestUser | undefined;
+let yearReporter: TestUser | undefined;
 let chatter: TestUser | undefined;
 let analyst: TestUser | undefined;
 // Each worker seeds its own number: a phone number is unique across all users.
@@ -152,6 +154,48 @@ test.beforeAll(async () => {
   await seedReport(reporter, "weekly", "2026-10-12", "2026-10-18", { status: "failed", attempts: 3 });
   await seedReport(reporter, "weekly", "2026-10-05", "2026-10-11", { status: "skipped", reason: "too_few_scored_days" });
 
+  // The yearly report (REPORT-5 to REPORT-7): the newest sheet, a weekly one that began before the year ended, and an older year.
+  yearReporter = await createTestUser("year-reporter", true);
+  await seedReport(yearReporter, "yearly", "2026-01-01", "2026-12-31", {
+    ...finished,
+    average_score: 67.4,
+    scored_days: 279,
+    period_days: 365,
+    variant: "full",
+    previous_average_score: 61.9,
+    delta_pct: 8.9,
+    trend: "Tahun ini dimulai pelan, naik sampai Mei, turun sebentar di pertengahan, lalu pulih.",
+    patterns: ["Menunda tugas sampai malam lalu tetap menyelesaikannya", "Olahraga pagi sering diikuti hari yang lebih ringan"],
+    insights: [],
+    focus: "Mulai dari tugas paling kecil di pagi hari.",
+    written_days: 301,
+    best_month: { month: "2026-05", average: 74.8 },
+    resolutions: { total: 3, achieved: 2 },
+  });
+  await seedReport(yearReporter, "weekly", "2026-12-14", "2026-12-20", {
+    ...finished,
+    variant: "full",
+    previous_average_score: null,
+    delta_pct: null,
+    trend: "Minggu yang tenang.",
+    patterns: ["Pola minggu itu"],
+    insights: [],
+    focus: "Fokus minggu itu.",
+  });
+  await seedReport(yearReporter, "yearly", "2025-01-01", "2025-12-31", {
+    ...finished,
+    average_score: 61.9,
+    scored_days: 120,
+    period_days: 365,
+    variant: "full",
+    previous_average_score: null,
+    delta_pct: null,
+    trend: "Tahun pertama menulis.",
+    patterns: ["Pola tahun lalu"],
+    insights: [],
+    focus: "Fokus tahun lalu.",
+  });
+
   chatter = await createTestUser("chatter", true);
   await seedWhatsAppLink(chatter, chatterPhone);
 
@@ -167,7 +211,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await Promise.all(
-    [writer, summarised, crisis, newcomer, tracker, progress, progressPremium, spender, reporter, chatter, analyst].map(
+    [writer, summarised, crisis, newcomer, tracker, progress, progressPremium, spender, reporter, yearReporter, chatter, analyst].map(
       deleteTestUser,
     ),
   );
@@ -186,6 +230,7 @@ const scenarios: Scenario[] = [
   { name: "expenses-analysis-stored", path: "/expenses/analysis", user: () => analyst },
   { name: "expenses-analysis-empty", path: "/expenses/analysis", user: () => writer },
   { name: "reports", path: "/reports", user: () => reporter },
+  { name: "reports-yearly", path: "/reports", user: () => yearReporter },
   { name: "reports-empty", path: "/reports", user: () => writer },
   { name: "dashboard-7", path: "/dashboard", user: () => progress },
   { name: "dashboard-30", path: "/dashboard?periode=30", user: () => progress },
@@ -193,10 +238,14 @@ const scenarios: Scenario[] = [
   { name: "dashboard-1-tahun-premium", path: "/dashboard?periode=365", user: () => progressPremium },
   { name: "dashboard-kosong", path: "/dashboard", user: () => writer },
   { name: "settings", path: "/settings", user: () => writer },
-  { name: "settings-whatsapp-terhubung", path: "/settings", user: () => chatter },
+  ...(WHATSAPP_VISIBLE ? [{ name: "settings-whatsapp-terhubung", path: "/settings", user: () => chatter }] : []),
   { name: "profil", path: "/settings/profile", user: () => writer },
-  { name: "whatsapp-terhubung", path: "/settings/whatsapp", user: () => chatter },
-  { name: "whatsapp-belum-dikonfigurasi", path: "/settings/whatsapp", user: () => writer },
+  ...(WHATSAPP_VISIBLE
+    ? [
+        { name: "whatsapp-terhubung", path: "/settings/whatsapp", user: () => chatter },
+        { name: "whatsapp-belum-dikonfigurasi", path: "/settings/whatsapp", user: () => writer },
+      ]
+    : []),
   { name: "history", path: "/history", user: () => summarised },
   { name: "onboarding", path: "/onboarding", user: () => newcomer },
 ];
@@ -519,6 +568,36 @@ test("Laporan: hanya laporan yang selesai tampil, lengkap dengan pola dan fokus,
   await expect(page.getByText("disembunyikan-dari-layar")).toHaveCount(0);
 });
 
+test("Laporan tahunan: lembaran terbaru dengan angka tahunnya, dan tahun lama membuka di tempat (REPORT-5 sampai REPORT-7)", async ({
+  page,
+}) => {
+  test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
+
+  await open(page, scenarioNamed("reports-yearly"));
+
+  // Dated by the end of its year, the yearly report is the newest sheet even though a weekly one exists.
+  const sheet = page.getByRole("region", { name: "Laporan tahunan 2026" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText("Tahunan");
+  await expect(sheet).toContainText("rata-rata 67, 8,9% di atas tahun sebelumnya");
+  await expect(sheet).toContainText("Tahun ini dimulai pelan, naik sampai Mei");
+  await expect(sheet).toContainText("Fokus tahun ini");
+  await expect(sheet).toContainText("Mulai dari tugas paling kecil di pagi hari.");
+
+  const numbers = page.getByRole("region", { name: "Tahunmu dalam angka" });
+  await expect(numbers.getByRole("listitem").filter({ hasText: "Hari menulis" })).toContainText("301 hari");
+  await expect(numbers.getByRole("listitem").filter({ hasText: "Bulan terbaik" })).toContainText("Mei · rata-rata 75");
+  await expect(numbers.getByRole("listitem").filter({ hasText: "Resolusi" })).toContainText("2 dari 3 tercapai");
+
+  // The week and the earlier year wait in the list, each opening in place.
+  await expect(page.getByText("Laporan sebelumnya")).toBeVisible();
+  await page.getByText("Tahunan, rata-rata 62").click();
+  const earlier = page.getByRole("region", { name: "Laporan tahunan 2025" });
+  await expect(earlier).toContainText("Tahun pertama menulis.");
+  // A year from before these figures existed has no rows of numbers to draw.
+  await expect(earlier.getByRole("region", { name: "Tahunmu dalam angka" })).toHaveCount(0);
+});
+
 test("Laporan kosong: pesan yang menjelaskan kapan laporan muncul, tanpa data palsu (REPORT-1)", async ({
   page,
 }) => {
@@ -567,6 +646,7 @@ test("Header: profil di pojok kanan atas membuka Akun, dan Belajar ada di naviga
 
 test("WhatsApp terhubung: hanya empat digit terakhir tampil, dan pilihan balasan otomatis tersimpan (PRD §6)", async ({ page }) => {
   test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
+  test.skip(!WHATSAPP_VISIBLE, "WhatsApp disembunyikan (src/config/features.ts)");
 
   await open(page, scenarioNamed("whatsapp-terhubung"));
   await expect(page.getByText("Terhubung ke nomor berakhiran 7890.")).toBeVisible();
@@ -584,6 +664,7 @@ test("WhatsApp terhubung: hanya empat digit terakhir tampil, dan pilihan balasan
 
 test("WhatsApp belum dikonfigurasi: user diberi tahu dengan jelas, tanpa tombol yang tidak bisa jalan", async ({ page }) => {
   test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
+  test.skip(!WHATSAPP_VISIBLE, "WhatsApp disembunyikan (src/config/features.ts)");
 
   await open(page, scenarioNamed("whatsapp-belum-dikonfigurasi"));
   await expect(page.getByRole("heading", { name: "Segera dibuka" })).toBeVisible();
@@ -608,17 +689,22 @@ test("Akun berupa menu: kartu profil, grup Langganan, Pengaturan, Data dan priva
   const plan = main.getByRole("link", { name: /^Paket/ });
   await expect(plan).toHaveAttribute("href", "/settings/plan");
   await expect(plan).toContainText("Gratis");
-  await expect(plan).toContainText("Kuota AI 0% terpakai bulan ini");
-  await expect(plan.getByRole("meter", { name: "Kuota AI bulan ini" })).toHaveAttribute("aria-valuenow", "0");
+  // Nothing about the quota until it is nearly used up (PRD §8).
+  await expect(plan).not.toContainText("Kuota AI");
 
   const zone = main.getByRole("link", { name: /^Zona waktu/ });
   await expect(zone).toHaveAttribute("href", "/settings/profile");
   await expect(zone).toContainText("WIB");
 
   const whatsapp = main.getByRole("link", { name: /^WhatsApp/ });
-  await expect(whatsapp).toHaveAttribute("href", "/settings/whatsapp");
-  // The local stack has no WhatsApp keys (see "WhatsApp belum dikonfigurasi" above).
-  await expect(whatsapp).toContainText("Segera dibuka");
+
+  if (WHATSAPP_VISIBLE) {
+    await expect(whatsapp).toHaveAttribute("href", "/settings/whatsapp");
+    // The local stack has no WhatsApp keys (see "WhatsApp belum dikonfigurasi" above).
+    await expect(whatsapp).toContainText("Segera dibuka");
+  } else {
+    await expect(whatsapp).toHaveCount(0);
+  }
 
   await expect(main.getByRole("link", { name: /^Unduh semua datamu/ })).toHaveAttribute("href", "/api/account/export");
   await expect(main.getByRole("link", { name: "Kebijakan privasi" })).toHaveAttribute("href", "/privacy");
@@ -631,6 +717,7 @@ test("Akun berupa menu: kartu profil, grup Langganan, Pengaturan, Data dan priva
 
 test("Akun: WhatsApp yang sudah terhubung tertulis Terhubung", async ({ page }) => {
   test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
+  test.skip(!WHATSAPP_VISIBLE, "WhatsApp disembunyikan (src/config/features.ts)");
 
   await open(page, scenarioNamed("settings-whatsapp-terhubung"));
   await expect(page.getByRole("main").getByRole("link", { name: /^WhatsApp/ })).toContainText("Terhubung");

@@ -2,12 +2,11 @@ import Link from "next/link";
 import { ScribbleTick } from "@/components/notebook";
 import { PackagePicker } from "@/components/package-picker";
 import { buttonVariants } from "@/components/ui/button";
-import { MONTHLY_TOKEN_SOFT_CAP, PLAN_LIMITS, type PackageValue, type PremiumPackage } from "@/config/plans";
+import { PLAN_LIMITS, type PackageValue, type PremiumPackage } from "@/config/plans";
 
 type PackageOption = PremiumPackage & PackageValue;
 
 const FREE = PLAN_LIMITS.free;
-const formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);
 
 /** What the free plan holds, from src/config/plans.ts, the limits the server enforces. */
 const FREE_ITEMS = [
@@ -15,7 +14,8 @@ const FREE_ITEMS = [
   `${FREE.studyMaterials} materi Belajar dan ${FREE.books} buku di Ruang baca`,
   `Analisa harian, plus ${FREE.reanalysesPerDay} analisa ulang`,
   `Grafik ${FREE.chartDays} hari dan laporan mingguan`,
-  `Kuota AI ${formatTokens(MONTHLY_TOKEN_SOFT_CAP.free)} token sebulan`,
+  `Tanya diary-mu ${FREE.askPerDay} kali dan baca screenshot ${FREE.receiptReadsPerDay} kali sehari`,
+  "Kuota AI bulanan dasar",
 ];
 
 /**

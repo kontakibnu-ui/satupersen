@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { dailyDeltaPoints } from "@/lib/ai/scoring";
 import { loadPreviousScore, type PreviousScore } from "@/lib/ai/summarize-day";
 import { loadDayGoals, type TodayGoal } from "@/lib/goals/data";
+import { loadOfferSources, loadPlanGoalChoices, loadPlansOfDay } from "@/lib/plans-data";
 import {
   addDays,
   formatDayLabel,
@@ -131,6 +132,7 @@ export default async function TodayPage({
   const greeting = greetingFor(localHour(new Date(), timeZone));
   const parts = formatDayParts(date);
   const week = await loadWeek(supabase, userId, date);
+  const planData = await loadPlanData(supabase, userId, date);
 
   return (
     <main data-split="" className="py-6 md:py-10">
@@ -164,6 +166,7 @@ export default async function TodayPage({
         initialMood={entry?.mood ?? null}
         initialEnergy={entry?.energy ?? null}
         initialHabits={habits}
+        planData={planData}
         regenLeft={Math.max(0, regenLimit - (summary?.regen_count ?? 0))}
       />
     </main>
@@ -261,5 +264,33 @@ async function loadDayGoalsOrNone(
   } catch {
     console.error("reading today's goals failed", { userId, date });
     return [];
+  }
+}
+
+/**
+ * Rencana hari ini (PLAN-1, PLAN-3, PLAN-4). Unreadable, the rest of the screen
+ * still shows and the note says it could not load, with a retry (DESIGN.md §19.6).
+ */
+async function loadPlanData(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  userId: string,
+  date: string,
+) {
+  try {
+    const plans = await loadPlansOfDay(supabase, userId, date);
+    const [offerSources, goalChoices] = await Promise.all([
+      loadOfferSources(supabase, userId, date),
+      loadPlanGoalChoices(
+        supabase,
+        userId,
+        plans.map((plan) => plan.goalStepId).filter((id): id is string => id !== null),
+      ),
+    ]);
+
+    return { plans, yesterday: offerSources.yesterday, yesterdaySummary: offerSources.summary, goalChoices, loadFailed: false };
+  } catch {
+    console.error("reading the plans failed", { userId, date });
+
+    return { plans: [], yesterday: [], yesterdaySummary: null, goalChoices: [], loadFailed: true };
   }
 }

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { recordReferralFromCookie } from "@/lib/affiliate/referral";
 import { isValidTimeZone } from "@/lib/dates";
 import { createSupabaseActionClient } from "@/lib/supabase/server";
 
@@ -37,6 +38,16 @@ export async function completeOnboarding(formData: FormData): Promise<Onboarding
     return { ok: false, message: "Sesi kamu sudah berakhir. Masuk lagi dulu." };
   }
 
+  const { data: before, error: readError } = await supabase
+    .from("profiles")
+    .select("consented_at")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (readError) {
+    return { ok: false, message: "Persetujuan belum tersimpan. Coba lagi sebentar lagi." };
+  }
+
   const detected = parsed.data.timezone ?? "";
   const timezone = isValidTimeZone(detected) ? detected : null;
 
@@ -50,6 +61,11 @@ export async function completeOnboarding(formData: FormData): Promise<Onboarding
 
   if (error) {
     return { ok: false, message: "Persetujuan belum tersimpan. Coba lagi sebentar lagi." };
+  }
+
+  // A brand new account passes here once; an older one that saw the form again is not "invited" now (AFF-2).
+  if (!before?.consented_at) {
+    await recordReferralFromCookie(userId);
   }
 
   redirect("/today");

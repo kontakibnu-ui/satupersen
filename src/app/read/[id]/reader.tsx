@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cachedBook, forgetOtherAccounts, storeBook } from "@/lib/books/cache";
+import { cachedBook, storeBook } from "@/lib/books/cache";
 import { saveMaterialDraft } from "@/lib/books/draft";
 import {
   DEFAULT_SIZE_INDEX,
@@ -34,6 +34,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { DeleteBook } from "./delete-book";
+import { MissingBook } from "./missing-book";
 import { docxBook, textBook } from "./html-book";
 
 export type ReaderBook = {
@@ -41,7 +42,8 @@ export type ReaderBook = {
   title: string;
   format: BookFormat;
   sizeBytes: number;
-  storagePath: string;
+  /** Set only for books uploaded before files stayed on the device. */
+  storagePath: string | null;
   location: string | null;
   progress: number | null;
 };
@@ -61,7 +63,11 @@ type FoliateView = HTMLElement & {
   };
 };
 
-type Phase = { kind: "loading"; percent: number | null } | { kind: "ready" } | { kind: "failed"; message: string };
+type Phase =
+  | { kind: "loading"; percent: number | null }
+  | { kind: "ready" }
+  | { kind: "missing" }
+  | { kind: "failed"; message: string };
 
 /** foliate-js, served from this site by scripts/copy-reader-assets.mjs and left unbundled. */
 const VIEW_MODULE = "/reader/foliate/view.js";
@@ -112,8 +118,8 @@ function tokenColors(): ReaderColors {
 
 const isDark = () => document.documentElement.classList.contains("dark");
 
-/** Downloads the file with the user's session; the Storage policy decides again (READ-8). */
-async function downloadBook(book: ReaderBook, onPercent: (percent: number) => void): Promise<Blob> {
+/** Downloads an earlier upload with the user's session; the Storage policy decides again (READ-8). */
+async function downloadBook(book: ReaderBook & { storagePath: string }, onPercent: (percent: number) => void): Promise<Blob> {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, "");
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   const { data, error } = await createSupabaseBrowserClient().auth.getSession();
@@ -427,12 +433,19 @@ export function Reader({ book, userId, isFree }: { book: ReaderBook; userId: str
         setFlow(startFlow);
         setSizeIndex(startSize);
 
-        await forgetOtherAccounts(userId);
         let file = await cachedBook(userId, bookId);
 
         if (!file) {
+          const storagePath = book.storagePath;
+
+          // The file is only on the device it was added on; this one has to be given it again.
+          if (storagePath === null) {
+            setPhase({ kind: "missing" });
+            return;
+          }
+
           setPhase({ kind: "loading", percent: 0 });
-          file = await downloadBook(book, (percent) => {
+          file = await downloadBook({ ...book, storagePath }, (percent) => {
             if (!cancelled) {
               setPhase({ kind: "loading", percent });
             }
@@ -722,6 +735,8 @@ export function Reader({ book, userId, isFree }: { book: ReaderBook; userId: str
             {phase.percent === null ? "Membuka buku…" : `Mengunduh buku… ${phase.percent}%`}
           </div>
         ) : null}
+
+        {phase.kind === "missing" ? <MissingBook book={book} userId={userId} /> : null}
 
         {phase.kind === "failed" ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background p-6 text-center">

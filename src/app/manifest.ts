@@ -3,7 +3,8 @@ import { THEME_COLOR } from "@/lib/theme";
 
 /**
  * Makes the app installable on a phone's home screen (DESIGN.md §5). There is no
- * offline mode in the MVP, so there is no service worker.
+ * offline mode; the one service worker, public/sw.js, only shows notifications
+ * (PRD.md NOTIF-7).
  *
  * A manifest can only hold literal colours, so these two are the `background`
  * token from DESIGN.md §3 in light mode; the per-mode colour of the browser bar

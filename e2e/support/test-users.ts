@@ -244,7 +244,7 @@ export async function seedBudget(user: TestUser, month: string, amount: number):
 /** A report row, written the way the tick writes it (service role). */
 export async function seedReport(
   user: TestUser,
-  type: "weekly" | "monthly",
+  type: "weekly" | "monthly" | "yearly",
   periodStart: string,
   periodEnd: string,
   content: Record<string, unknown>,
@@ -456,6 +456,33 @@ export async function seedStudyReview(
   });
 }
 
+/**
+ * A book row on the shelf of Ruang baca (READ-1), without a file in Storage:
+ * enough for /learn, which lists books and never opens them. Tests that open
+ * the reader upload a real file instead (e2e/reader.spec.ts).
+ */
+export async function seedShelfBook(
+  user: TestUser,
+  fields: { title: string; format: "pdf" | "epub" | "docx" | "txt"; sizeBytes: number; progress?: number; openedAt?: string },
+): Promise<string> {
+  // The table insists the path is "<user>/<book id>", so the id is chosen here.
+  const id = crypto.randomUUID();
+  const [row] = await restReturning<{ id: string }>("books", {
+    id,
+    user_id: user.id,
+    title: fields.title,
+    format: fields.format,
+    size_bytes: fields.sizeBytes,
+    storage_path: `${user.id}/${id}`,
+    status: "ready",
+    ready_at: new Date().toISOString(),
+    progress: fields.progress ?? null,
+    opened_at: fields.openedAt ?? null,
+  });
+
+  return row.id;
+}
+
 /** An AI check already used on `date`, so a test can stand at the quota without calling the model (LEARN-5). */
 export async function seedStudyCheck(
   user: TestUser,
@@ -575,4 +602,116 @@ export async function seedDebtPayment(
     p_date: date,
     p_record: record,
   });
+}
+
+/** A plan of one day, written the way the server writes it (add_daily_plan); `done` also checks it. */
+export async function seedDailyPlan(
+  user: TestUser,
+  date: string,
+  title: string,
+  options: { done?: boolean } = {},
+): Promise<string> {
+  const response = await fetch(`${url}/rest/v1/rpc/add_daily_plan`, {
+    method: "POST",
+    headers: serviceHeaders(),
+    body: JSON.stringify({
+      p_user: user.id,
+      p_date: date,
+      p_title: title,
+      p_goal_step: null,
+      p_source: "manual",
+      p_carried_from: null,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Seeding a plan failed with ${response.status}`);
+  }
+
+  const id = (await response.json()) as string;
+
+  if (options.done) {
+    await rest(`daily_plans?id=eq.${id}`, "PATCH", { done_at: new Date().toISOString() });
+  }
+
+  return id;
+}
+
+/** One day's count of "Tanya diary-mu" questions, written the way the server writes it (service role). */
+export async function seedAskUsage(user: TestUser, date: string, count: number): Promise<void> {
+  await rest("ask_usage", "POST", { user_id: user.id, date, count });
+}
+
+/** A day's text with how it felt (mood and energy, 1 to 5), written the way the server writes it. */
+export async function seedFeltEntry(
+  user: TestUser,
+  date: string,
+  content: string,
+  mood: number | null,
+  energy: number | null,
+): Promise<void> {
+  await rest("entries", "POST", { user_id: user.id, date, content, mood, energy });
+}
+
+/** A device with notifications on, saved the way the server saves it (save_push_subscription). Answers its endpoint. */
+export async function seedPushDevice(user: TestUser, endpoint?: string): Promise<string> {
+  const address = endpoint ?? `https://fcm.googleapis.com/fcm/send/uji-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+
+  await rest("rpc/save_push_subscription", "POST", {
+    p_user: user.id,
+    p_endpoint: address,
+    p_p256dh: "kunci-uji",
+    p_auth: "auth-uji",
+  });
+
+  return address;
+}
+
+/** An affiliate code, written the way the server writes it. Answers the affiliate id. */
+export async function seedAffiliate(
+  user: TestUser,
+  code: string,
+  status: "active" | "paused" = "active",
+): Promise<string> {
+  const [row] = await restReturning<{ id: string }>("affiliates", { user_id: user.id, code, status });
+  return row.id;
+}
+
+/** Records that `invited` signed up through the code (record_referral). */
+export async function seedReferral(invited: TestUser, code: string): Promise<void> {
+  await rest("rpc/record_referral", "POST", { p_user: invited.id, p_code: code });
+}
+
+/** One commission of an affiliate, as the payment webhook will write it, at a chosen moment. */
+export async function seedCommission(
+  affiliateId: string,
+  fields: {
+    referredUserId: string | null;
+    months: number;
+    baseAmount: number;
+    amount: number;
+    createdAt: string;
+    status?: "earned" | "requested" | "paid" | "void";
+  },
+): Promise<void> {
+  const status = fields.status ?? "earned";
+
+  await rest("affiliate_commissions", "POST", {
+    affiliate_id: affiliateId,
+    referred_user_id: fields.referredUserId,
+    provider_ref: `uji-${Date.now()}-${Math.floor(Math.random() * 1e9)}`,
+    plan_months: fields.months,
+    base_amount: fields.baseAmount,
+    amount: fields.amount,
+    status,
+    requested_at: status === "requested" || status === "paid" ? fields.createdAt : null,
+    paid_at: status === "paid" ? fields.createdAt : null,
+    created_at: fields.createdAt,
+  });
+}
+
+/** A valid affiliate code nobody else has: 8 characters without 0, 1, i, l, or o. */
+export function freshAffiliateCode(): string {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
 }

@@ -20,10 +20,10 @@ describe("pemeriksaan AI per hari (LEARN-5)", () => {
     expect(checksLeftToday("free", { accountToday: 1, materialToday: 0 })).toBe(0);
   });
 
-  it("premium: 10x per materi per hari, materi lain tidak mengurangi", () => {
-    expect(checksLeftToday("premium", { accountToday: 25, materialToday: 0 })).toBe(10);
-    expect(checksLeftToday("premium", { accountToday: 25, materialToday: 9 })).toBe(1);
-    expect(checksLeftToday("premium", { accountToday: 25, materialToday: 10 })).toBe(0);
+  it("premium: 3x sehari untuk semua materi bersama", () => {
+    expect(checksLeftToday("premium", { accountToday: 0, materialToday: 0 })).toBe(3);
+    expect(checksLeftToday("premium", { accountToday: 2, materialToday: 0 })).toBe(1);
+    expect(checksLeftToday("premium", { accountToday: 3, materialToday: 0 })).toBe(0);
   });
 
   it("tidak pernah negatif", () => {
@@ -33,6 +33,6 @@ describe("pemeriksaan AI per hari (LEARN-5)", () => {
 
   it("pesan habis berbeda untuk free dan premium", () => {
     expect(checksUsedUpMessage("free")).toContain("1x sehari");
-    expect(checksUsedUpMessage("premium")).toContain("10x");
+    expect(checksUsedUpMessage("premium")).toContain("3 kali");
   });
 });

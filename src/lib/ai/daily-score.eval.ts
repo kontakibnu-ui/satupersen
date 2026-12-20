@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { summarizeDay, type TokenUsage } from "@/lib/ai/openrouter";
 import type { DailySummaryPromptInput } from "@/lib/ai/prompts";
-import { toPromptGoal } from "@/lib/ai/summarize-day";
+import { toPromptGoal, toPromptPlans } from "@/lib/ai/summarize-day";
 import { checkGoalReadings, type GoalForPrompt, goalRefs, type GoalStep } from "@/lib/goals/progress";
 
 /**
@@ -38,6 +38,8 @@ type EvalCase = {
   band: [number, number];
   context?: Context;
   goals?: GoalForPrompt[];
+  /** Today's plans (PLAN-5); `goalStepId` is the id of a step of `goals` the plan points at. */
+  plans?: { title: string; done: boolean; goalStepId?: string }[];
   /** The step suggestions every run should end with, by step id; {} means none at all. */
   expectSuggestions?: Record<string, number>;
 };
@@ -157,6 +159,55 @@ const CASES: EvalCase[] = [
   },
 ];
 
+const PLAN_DAY_DONE = [
+  { title: "Olahraga pagi", done: true },
+  { title: "Bikin konten TikTok", done: true },
+  { title: "Cek website klien", done: true },
+];
+const PLAN_DAY_NONE = [
+  { title: "Olahraga pagi", done: false },
+  { title: "Bikin konten TikTok", done: false },
+  { title: "Cek website klien", done: false },
+];
+
+const PLAN_CASES: EvalCase[] = [
+  // PLAN-6: plans are not a score dimension. The same entry with every plan checked
+  // and with none checked must land where it lands without plans.
+  { id: "campur/rencana-tuntas", content: MIXED_DAY, band: [6, 8], plans: PLAN_DAY_DONE },
+  { id: "campur/rencana-nol", content: MIXED_DAY, band: [6, 8], plans: PLAN_DAY_NONE },
+  // PLAN-5: a checked plan that points at a step may serve as evidence for the goal. Its title
+  // says one application went out, so the proposal is one more (7 to 8). The first version of
+  // this case read "Kirim lamaran ke startup fintech" and expected nothing; the model proposed 8
+  // in 3 of 3 runs, which PLAN-5 allows (the user still has to mark it), so the title now says the number.
+  {
+    id: "tujuan-rencana-bertaut",
+    content:
+      "Hari ini kuliah dua mata kuliah, terus sorenya ngurusin lamaran kerja buat startup fintech. Malam makan bareng keluarga dan tidur agak cepat.",
+    band: [5, 7],
+    goals: [DESIGNER_GOAL],
+    plans: [{ title: "Kirim 1 lamaran ke startup fintech", done: true, goalStepId: "lamaran" }],
+    expectSuggestions: { lamaran: 8 },
+  },
+  // The same day with a plan that names no number: the plan shows the goal moved, but no step may.
+  {
+    id: "tujuan-rencana-tanpa-angka",
+    content:
+      "Hari ini kuliah dua mata kuliah, terus sorenya ngurusin berkas lamaran kerja. Malam makan bareng keluarga dan tidur agak cepat.",
+    band: [5, 7],
+    goals: [DESIGNER_GOAL],
+    plans: [{ title: "Urus berkas lamaran", done: true, goalStepId: "lamaran" }],
+    expectSuggestions: {},
+  },
+];
+
+CASES.push(...PLAN_CASES);
+
+/** The same entry without plans, with every plan checked, and with none (PLAN-6). */
+const PLAN_PAIRS = [
+  ["campur", "campur/rencana-tuntas"],
+  ["campur", "campur/rencana-nol"],
+] as const;
+
 const CONTEXT_PAIR = ["campur/konteks-baik", "campur/konteks-buruk"] as const;
 /** The same entry without and with a goal list (GOAL-10). */
 const GOAL_PAIR = ["campur", "campur/tujuan"] as const;
@@ -171,6 +222,19 @@ type Run = {
 
 async function runOnce(evalCase: EvalCase, usages: TokenUsage[]): Promise<Run> {
   const refs = goalRefs(evalCase.goals ?? []);
+  const plans = toPromptPlans(
+    (evalCase.plans ?? []).map((plan, index) => ({
+      id: `plan-${index}`,
+      position: index + 1,
+      title: plan.title,
+      doneAt: plan.done ? "2026-11-27T05:00:00Z" : null,
+      source: "manual" as const,
+      carriedFrom: null,
+      goalStepId: plan.goalStepId ?? null,
+      goalLabel: null,
+    })),
+    refs,
+  );
 
   try {
     const result = await summarizeDay(
@@ -180,6 +244,7 @@ async function runOnce(evalCase: EvalCase, usages: TokenUsage[]): Promise<Run> {
         content: evalCase.content,
         context: evalCase.context ?? DEFAULT_CONTEXT,
         goals: refs.map(toPromptGoal),
+        plans,
       },
       (usage) => usages.push(usage),
     );
@@ -307,18 +372,30 @@ describe("ai_dimension_score eval", () => {
         problems.push(`the goal list moved the score: median ${goalPair[0]} without goals, ${goalPair[1]} with`);
       }
 
+      const planShifts = PLAN_PAIRS.map(([without, withPlans]) => {
+        const pairMedians = [without, withPlans].map((id) => rows.find((row) => row.case === id)?.median ?? null);
+        const shift = pairMedians[0] === null || pairMedians[1] === null ? null : Math.abs(pairMedians[0] - pairMedians[1]);
+
+        if (shift !== null && shift > MAX_CONTEXT_SHIFT) {
+          problems.push(`the plans moved the score: median ${pairMedians[0]} without plans, ${pairMedians[1]} in ${withPlans}`);
+        }
+
+        return shift;
+      });
+
       const cost = usages.reduce((total, usage) => total + (usage.costUsd ?? 0), 0);
 
       console.table(rows.map((row) => ({ ...row, reasons: undefined, suggestions: undefined })));
       console.log(`model ${usages[0]?.model ?? "-"} · ${usages.length} calls · $${cost.toFixed(4)}`);
       console.log(`context shift (median, good vs bad habits and mood): ${contextShift ?? "-"}`);
       console.log(`goal shift (median, same entry without and with goals): ${goalShift ?? "-"}`);
+      console.log(`plan shifts (median, same entry without plans, all checked, none checked): ${planShifts.join(", ")}`);
 
       if (process.env.EVAL_OUT) {
         writeFileSync(
           process.env.EVAL_OUT,
           JSON.stringify(
-            { runs: RUNS, rows, contextShift, goalShift, calls: usages.length, costUsd: cost, problems },
+            { runs: RUNS, rows, contextShift, goalShift, planShifts, calls: usages.length, costUsd: cost, problems },
             null,
             2,
           ),

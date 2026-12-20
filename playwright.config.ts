@@ -46,5 +46,10 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    // The search by meaning (ASK-11) would send the test users' entries to the
+    // paid embedding model. The screens are proven with the words alone; the
+    // meaning is proven in src/lib/ask (database tests and `npm run eval:semantic`).
+    // A dev server that is already running keeps its own environment.
+    env: { AI_MODEL_EMBED: "" },
   },
 });

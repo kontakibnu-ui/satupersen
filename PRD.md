@@ -30,18 +30,21 @@ Terutama usia 18 sampai 25: mahasiswa, pelajar, pekerja yang ingin berubah, penc
 | Mood dan energi | MOOD |
 | Expense | EXP |
 | Dashboard progres | DASH |
-| Laporan mingguan dan bulanan | REPORT |
+| Laporan mingguan, bulanan, dan tahunan (tahunan: diminta user 2026-12-18) | REPORT |
 | Tanya diary-mu (tanya jawab AI atas riwayat diary sendiri) | ASK |
 | Belajar: retrieval, spacing, dan elaborasi, terinspirasi buku *Make It Stick* (disetujui user 2026-11-15) | LEARN |
-| Ruang baca di Belajar: unggah dan baca e-book, lalu jadikan bagiannya materi (disetujui user 2026-11-17) | READ |
+| Ruang baca di Belajar: tambah dan baca e-book (file di perangkat), lalu jadikan bagiannya materi (disetujui user 2026-11-17) | READ |
 | Tujuan: big idea dengan langkah, persennya naik dari analisa harian (disetujui user 2026-11-29), termasuk resolusi tahunan (2026-12-09) | GOAL |
+| Rencana hari ini: paling banyak 3 hal per hari di Hari Ini, ikut dibaca analisa harian (disetujui user 2026-12-11) | PLAN |
+| Notifikasi web push: kabar hasil siap, ajakan rencana pagi, ajakan menulis malam (disetujui user 2026-12-11) | NOTIF |
+| Afiliasi: user mengajak orang lain lewat tautan dan mendapat komisi dari langganan premium mereka (diminta user 2026-12-18) | AFF |
 | Curhat lewat WhatsApp | WA |
 | Langganan dan pembayaran | SUB |
 | Landing page, privasi, export dan hapus akun, PWA (bisa dipasang di layar utama HP, tanpa mode offline) | LAUNCH |
 
 **Ditunda (jangan dibangun, catat di `TASKS.md` bagian "Ide ditunda")**
 
-Pesan suara WhatsApp, catat expense atau habit lewat WhatsApp, scan struk, aplikasi native, OKR dan tujuan bertingkat (tujuan dengan langkah masuk MVP sebagai GOAL, 2026-11-29), tidur dan olahraga, fitur sosial, wearable, laporan tahunan oleh AI.
+Pesan suara WhatsApp, catat expense atau habit lewat WhatsApp, scan struk, aplikasi native, OKR dan tujuan bertingkat (tujuan dengan langkah masuk MVP sebagai GOAL, 2026-11-29), tidur dan olahraga, fitur sosial, wearable.
 
 **Batasan keras**
 
@@ -65,6 +68,7 @@ Setiap baris adalah kriteria yang bisa diuji. Fitur dianggap selesai hanya jika 
 - DIARY-2: Draft tersimpan otomatis (debounce 2 detik). Satu baris `entries` per (user_id, date); menyimpan ulang = update, bukan baris baru.
 - DIARY-3: Maksimal 5.000 karakter, ditolak di klien dan server dengan pesan jelas.
 - DIARY-4: `/history` menampilkan kalender yang menandai tanggal yang punya entri. Entri tanggal lampau hanya bisa dibaca; hanya hari ini yang bisa diedit.
+- DIARY-5: (diminta user 2026-12-18, dari "Ide ditunda") Hari lampau yang dibuka di `/history` juga menampilkan, di bawah tulisannya dan hanya bagian yang ada: kata mood dan energi hari itu, Rencana hari itu dengan yang sudah selesai, dan ringkasan analisa hari itu. Semuanya hanya dibaca dari data yang sudah tersimpan, tanpa panggilan AI baru dan tanpa data baru. Analisa hari bertanda krisis (`risk_flag`) tidak ditampilkan, dan skor tidak pernah ditampilkan (SCORE-2). Tampilan di `DESIGN.md` §21.4.
 
 **AI** (ringkasan harian)
 - AI-1: Tombol "Analisa hari ini" (sebelumnya "Rangkum hari ini"; istilah di UI diganti user 2026-10-31) menyimpan entri lalu memanggil `POST /api/ai/summarize`. Auto-save tidak pernah memanggil AI. Jika tulisan kosong, tampilkan petunjuk dan jangan memanggil AI. State layar mengikuti `DESIGN.md` §7.
@@ -119,8 +123,11 @@ Setiap baris adalah kriteria yang bisa diuji. Fitur dianggap selesai hanya jika 
 - REPORT-2: Idempoten: tidak pernah dobel untuk (user_id, type, period_start).
 - REPORT-3: Isi: tren skor, 2 sampai 3 pola, satu fokus untuk periode berikutnya. Insight lintas modul (mis. pengeluaran vs mood) hanya jika kedua modul punya data minimal 5 hari.
 - REPORT-4: Mingguan versi ringkas untuk free, lengkap dan bulanan untuk premium.
+- REPORT-5: **Laporan tahunan** (diminta user 2026-12-18), Premium saja seperti bulanan. Dibuat tanggal 1 Januari pukul 07:00 waktu user untuk tahun kalender sebelumnya, dengan jendela susulan 7 hari (bulanan dan mingguan 2 hari), karena pada 1 Januari semua akun premium memintanya bersamaan dan satu tick hanya menulis beberapa. Satu baris `reports` bertipe `yearly` per (user, tahun), idempoten seperti REPORT-2.
+- REPORT-6: Isi tahunan: tren setahun, 2 sampai 3 pola, satu fokus untuk tahun berikutnya, dan keterkaitan antar-area hanya dengan syarat REPORT-3. Semua angka dihitung kode: rata-rata tahun, perubahan dari tahun sebelumnya bila ada, rata-rata per bulan, bulan terbaik, jumlah hari menulis, dan "x dari y resolusi tercapai" dari GOAL-12. Model hanya menulis kata-katanya dan hanya menerima ringkasan per bulan serta paling banyak 24 ringkasan hari (tertinggi dan terendah tiap bulan, dipotong), bukan seluruh tahun. Tahun dengan kurang dari 14 hari berskor ditandai `skipped` dan tidak memanggil model.
+- REPORT-7: Laporan tahunan tampil di tab Laporan bersama yang lain (`DESIGN.md` §21.3), ikut export dan terhapus bersama akun, dan masuk batas token bulanan seperti laporan lain.
 
-**ASK** (Tanya diary-mu; dikerjakan setelah Fase 6, guardrail lengkap di §7)
+**ASK** (Tanya diary-mu; pencarian kata full-text Postgres diputuskan user 2026-12-18, pencarian makna lewat embedding ditambahkan atas keputusan user 2026-12-20; guardrail lengkap di §7)
 - ASK-1: User mengetik satu pertanyaan bebas (maksimal 300 karakter) tentang riwayat diary-nya sendiri. `POST /api/ai/ask` mencari bagian entri yang relevan milik user itu saja, lalu AI menjawab hanya dari bagian tersebut.
 - ASK-2: Jawaban selalu menyertakan sumber: daftar tanggal entri yang dipakai, masing-masing bisa dibuka di `/history`. Kode memeriksa setiap tanggal sumber terhadap hasil pencarian; tanggal yang tidak ada di hasil dibuang.
 - ASK-3: Jika pencarian tidak menemukan bagian yang relevan, jawabannya tetap "tidak menemukan di diary-mu" dan AI tidak dipanggil.
@@ -128,7 +135,13 @@ Setiap baris adalah kriteria yang bisa diuji. Fitur dianggap selesai hanya jika 
 - ASK-5: Pertanyaan diperiksa filter krisis (`crisis.ts`) sebelum AI dipanggil. Terdeteksi atau `risk_flag` true: pakai teks tetap §7, bukan jawaban AI. Krisis tidak dihitung ke kuota.
 - ASK-6: Kuota harian dan cakupan riwayat per plan dicek di server (§8). Angkanya masih usulan.
 - ASK-7: Pertanyaan dan jawaban tidak disimpan dan tidak masuk log. Yang tercatat hanya hitungan pemakaian per hari.
-- ASK-8: Mengedit atau menghapus entri, atau menghapus akun, ikut memperbarui atau menghapus indeks pencariannya.
+- ASK-8: Mengedit atau menghapus entri, atau menghapus akun, ikut memperbarui atau menghapus indeks pencariannya. Indeksnya kolom turunan di `entries` yang dihitung database sendiri dari `content`, jadi selalu sama dengan tulisan, tanpa langkah terpisah yang bisa ketinggalan.
+- ASK-9: Pencarian mengubah pertanyaan menjadi kata kunci (kata umum dan kata tanya dibuang, kata dasarnya dicari lewat konfigurasi `indonesian` Postgres), lalu mengambil paling banyak 8 potongan entri, diurutkan dari yang cocok dengan paling banyak kata kunci. Potongan memuat tanggal dan sekitar kata yang cocok, bukan seluruh entri, dengan total konteks paling banyak 6.000 karakter. Entri kosong tidak dicari.
+- ASK-10: Kuota dan cakupan (keputusan user 2026-12-18: pakai usulan §8): free 3 pertanyaan per hari dan hanya 30 hari terakhir; premium 20 per hari dan seluruh riwayat. Satu pertanyaan dihitung bila AI dipanggil dan menjawab; pertanyaan tanpa hasil pencarian, jalur krisis, panggilan yang gagal, dan jawaban "tidak menemukan" dari AI (ditambahkan 2026-12-20, karena pencarian makna kadang mengirim potongan terdekat yang ternyata tidak menjawab) tidak dihitung. Layar menyebut sisa kuota hari ini.
+- ASK-11: **Pencarian makna** (keputusan user 2026-12-20, "kerjakan semua nya sama kamu, aku izinkan full akses"). Selain kata kunci (ASK-9), pertanyaan diubah menjadi vektor embedding dan dicocokkan dengan potongan entri milik user itu sendiri, sehingga "kapan aku merasa capek banget" menemukan tulisan "badan remuk, pengen tidur terus". Hasil dua jalur digabung dengan reciprocal rank fusion per tanggal; batas 8 potongan dan 6.000 karakter (ASK-9) tetap berlaku untuk hasil gabungan. Model embedding diambil dari env `AI_MODEL_EMBED` (diuji: `baai/bge-m3`, 1024 dimensi), lewat OpenRouter yang sama dengan `data_collection: deny`; ID-nya tidak ditulis di kode.
+- ASK-12: Entri diindeks **saat dibutuhkan**, bukan saat ditulis. Ketika user bertanya, entri dalam cakupan planmu yang belum punya vektor, atau tulisannya sudah berubah sejak divektorkan, dipotong (sekitar 800 karakter, tumpang 100, per paragraf lebih dulu) dan dikirim ke penyedia embedding: paling banyak 72 potongan per pertanyaan, entri terbaru dulu, sisanya pada pertanyaan berikutnya. Tidak ada panggilan embedding saat user menulis atau auto-save, dan tidak ada untuk user yang tidak pernah bertanya. Vektor yang `content_hash`-nya tidak sama dengan tulisan sekarang tidak pernah dipakai mencari.
+- ASK-13: Jalur makna hanya memakai potongan dengan kemiripan cosine minimal 0,52 (diukur dengan `npm run eval:semantic` pada `baai/bge-m3`; model lain butuh ukur ulang), paling banyak 4 potongan. Bila kedua jalur kosong, jawabannya tetap "tidak menemukan" tanpa memanggil model (ASK-3). Bila `AI_MODEL_EMBED` kosong atau penyedia embedding gagal, pencarian jalan dengan jalur kata saja seperti sebelum ASK-11; yang dicatat hanya kelas kegagalannya dan user tidak melihat error. Ini bukan jawaban palsu: jalur kata adalah perilaku yang sudah berjalan.
+- ASK-14: Vektor adalah data turunan dari tulisan dan sama sensitifnya dengannya: RLS aktif, hanya server yang menulis, terhapus bersama entri atau akun, tidak ikut export dan tidak pernah dikirim ke klien. Token embedding dicatat di `ai_usage` sebagai `ask` dan ikut batas token bulanan.
 
 **LEARN** (Belajar; modul terpisah dari diary, diputuskan user 2026-11-15, dikerjakan sebelum launch)
 
@@ -146,16 +159,16 @@ Tujuannya membantu materi yang dipelajari user benar-benar nempel memakai tiga t
 **READ** (Ruang baca di Belajar; diputuskan user 2026-11-17, dikerjakan sebelum launch)
 
 Tempat membaca e-book milik user di dalam Satu Persen, supaya bagian penting dari buku bisa langsung dijadikan materi Belajar. Pembeda dari aplikasi baca lain adalah sambungan ke LEARN; AI tidak pernah membaca buku.
-- READ-1: Di `/learn` ada lembaran "Ruang baca" berisi buku milik user (judul dari nama file, format, ukuran, posisi baca terakhir dalam persen) dan tautan "Unggah buku". Format yang diterima: PDF, EPUB, DOCX, dan TXT, maksimal 50 MB per file. Jenis file dicek dari isinya di HP sebelum diunggah, bukan hanya dari ekstensi; file lain ditolak dengan pesan jelas. Buku yang terkunci DRM tidak bisa dibuka dan dijawab dengan pesan jelas.
-- READ-2: Kuota dicek di server, sama polanya dengan LEARN-5: free **1 buku per akun** (yang dihitung buku yang pernah selesai diunggah, jadi menghapus buku tidak membuka slot), premium **total 2 GB**. Unggahan yang gagal atau ditinggalkan tidak memakai slot. File diunggah langsung dari HP ke Supabase Storage dengan izin unggah sekali pakai dari server (batas isi request Vercel 4,5 MB), lalu server memeriksa ukuran file yang benar-benar tersimpan sebelum buku ditandai siap; yang melewati batas dihapus. Dua permintaan bersamaan tidak bisa sama-sama lolos dari batas. Premium yang berakhir: semua buku tetap ada dan bisa dibaca, aturan free berlaku untuk menambah buku (SUB-3).
+- READ-1: Di `/learn` ada lembaran "Ruang baca" berisi buku milik user (judul dari nama file, format, ukuran, posisi baca terakhir dalam persen) dan tautan "Tambah buku". Format yang diterima: PDF, EPUB, DOCX, dan TXT, maksimal 50 MB per file. Jenis file dicek dari isinya di perangkat, bukan hanya dari ekstensi; file lain ditolak dengan pesan jelas. Buku yang terkunci DRM tidak bisa dibuka dan dijawab dengan pesan jelas.
+- READ-2: **File buku hanya disimpan di perangkat user** (keputusan user 2026-12-19); server hanya mencatat judul, format, ukuran, dan posisi baca. Kuota dicek di server, sama polanya dengan LEARN-5: free **1 buku per akun** (yang dihitung buku yang pernah ditambahkan, jadi menghapus buku tidak membuka slot), premium tanpa batas jumlah. Perangkat menyimpan file dulu baru server menghitungnya, jadi perangkat yang penuh tidak memakai slot. Dua permintaan bersamaan tidak bisa sama-sama lolos dari batas. Premium yang berakhir: semua buku tetap ada, aturan free berlaku untuk menambah buku (SUB-3). Buku yang diunggah sebelum keputusan ini tetap punya file di Storage sampai user menghapusnya.
 - READ-3: Pembaca di `/read/[id]` menampilkan buku dengan tata letak dan huruf dari file penerbit lewat foliate-js (pilihan user 2026-11-17, dibandingkan di artifact contoh). DOCX diubah ke HTML dan TXT ke paragraf, dibersihkan, lalu dibuka di pembaca yang sama, sehingga semua format punya satu gaya baca. Cara baca **Gulir** atau **Geser** dipilih di panel Aa dan bisa diganti kapan saja tanpa kehilangan posisi; pilihannya disimpan di perangkat seperti mode malam, bukan di database. PDF dibaca per halaman (Geser) di versi pertama, karena foliate-js belum menyediakan mode gulir untuk tata letak tetap.
 - READ-4: Pindah halaman di mode Geser tanpa tombol di layar: geser jari ke kiri atau kanan, ketuk sepertiga tepi kiri atau kanan, atau tombol panah keyboard. Panel Aa juga mengatur ukuran huruf (EPUB, DOCX, TXT). **Mode layar penuh** menyembunyikan semua kontrol; ketuk tengah layar memunculkannya lagi dan kontrol hilang sendiri setelah 4 detik; Esc atau tombol yang sama menutupnya. Di browser yang mendukung Fullscreen API, bar browser ikut disembunyikan; di browser lain hanya kontrol aplikasi yang hilang.
 - READ-5: Mode siang menampilkan warna asli file. Mode malam menimpa warna teks dan latar buku dengan token mode malam Satu Persen; huruf dan tata letak tetap dari file. PDF tetap berwarna asli di versi pertama.
 - READ-6: Posisi baca terakhir (penanda posisi foliate-js dan persentase) disimpan per buku, paling sering sekali tiap 2 detik, dan buku dibuka lagi di posisi itu, juga setelah cara baca diganti.
 - READ-7: **"Jadikan materi"**: teks yang diblok, maksimal 5.000 karakter (dihitung di layar), dibawa ke form Materi baru (`/learn/new`) dengan judul usulan dari awal teks dan judul buku. User bisa mengubah judul dan bahannya, lalu LEARN-1 sampai LEARN-5 berlaku, termasuk batas 1 materi free. Teksnya tidak dikirim ke server sebelum user menekan "Simpan materi".
 - READ-8: Keamanan. File privat per akun: bucket privat, kebijakan baca hanya untuk folder milik user, dan hanya service role yang menulis serta menghapus file. Isi buku dianggap tidak dipercaya: halaman pembaca selalu dimuat sebagai dokumen baru (bukan navigasi di sisi klien) dengan CSP tambahan berbasis nonce, sehingga script di dalam buku tidak jalan; dibuktikan dengan tes EPUB yang berisi script. foliate-js diambil dari repo pembuatnya dan dikunci di satu commit (paket npm bernama sama diterbitkan orang lain); foliate-js, pdf.js, pengubah DOCX, dan pembersih HTML dilayani dari situs sendiri.
-- READ-9: Salinan buku disimpan di Cache Storage browser setelah dibuka pertama kali, terpisah per user, supaya buka ulang tidak mengunduh lagi. Salinan dihapus saat buku dihapus dan saat user keluar lewat tombol Keluar; salinan milik akun lain di perangkat yang sama dihapus saat pembaca dibuka.
-- READ-10: Hapus buku dengan konfirmasi di tempat; file dan barisnya terhapus, dan untuk free konfirmasinya menjelaskan bahwa slot tidak kembali. Hapus akun menghapus semua file buku di Storage secara eksplisit, karena file tidak ikut terhapus bersama baris database. Export memuat daftar buku (judul, format, ukuran, tanggal, posisi), bukan filenya. Judul dan isi buku tidak pernah masuk log.
+- READ-9: File buku disimpan di Cache Storage browser, terpisah per user, dan itu satu-satunya salinan untuk buku baru. Keluar akun **tidak** menghapusnya; yang menghapus hanya "Hapus buku" dan "Hapus akun" (di perangkat itu). Browser diminta tidak membersihkannya saat ruang menipis (boleh ditolak). Buku yang tercatat tetapi filenya tidak ada di perangkat menampilkan "Pilih file": file dengan format dan ukuran yang sama disimpan lagi dan posisi baca kembali. Lembaran Ruang baca mengingatkan bahwa buku hanya ada di perangkat ini.
+- READ-10: Hapus buku dengan konfirmasi di tempat; file dan barisnya terhapus, dan untuk free konfirmasinya menjelaskan bahwa slot tidak kembali. Hapus akun menghapus buku di perangkat itu dan semua file buku lama di Storage secara eksplisit, karena file tidak ikut terhapus bersama baris database. Export memuat daftar buku (judul, format, ukuran, tanggal, posisi), bukan filenya. Judul dan isi buku tidak pernah masuk log.
 
 **GOAL** (Tujuan; disetujui user 2026-11-29: arah B dari kanvas https://claude.ai/artifact/FHBtfbXEfPGLs8aHijVA4h ditambah blok tujuan dari arah A di hasil analisa; tampilan di `DESIGN.md` §17)
 
@@ -177,6 +190,45 @@ Menyambungkan jurnal harian dengan hal besar yang sedang dikejar user. **Persen 
   - Halaman tujuan (GOAL-7) menulis "Resolusi {tahun}" di baris keterangan, menggantikan target waktu.
   - Setelah tahunnya lewat, resolusi tetap aktif dengan label tahunnya sampai diarsipkan atau dilepas; tidak dipindah otomatis.
   - Analisa harian, WhatsApp, dan AI tidak membedakan resolusi dari tujuan biasa. Ringkasan dihitung kode, bukan AI ("laporan tahunan oleh AI" tetap ditunda, §3). Kolom baru ikut export (GOAL-11).
+
+**PLAN** (Rencana hari ini; disetujui user 2026-12-11: paling banyak 3, gratis, tanpa pengingat WhatsApp; tampilan di `DESIGN.md` §19)
+
+To-do yang sengaja dibatasi: memilih yang penting hari ini, bukan menumpuk daftar. Rencana menyambung ke saran "Untuk besok" dan ke langkah Tujuan, lalu ikut dibaca analisa harian.
+- PLAN-1: Di Hari Ini ada bagian "Rencana hari ini" berisi paling banyak 3 rencana untuk tanggal lokal user. Tiap rencana punya judul 1 sampai 120 karakter, bisa ditambah, dicentang atau dibatalkan, diubah, dan dihapus. Tanpa rencana: keadaan kosong dengan ajakan menulis rencana pertama. Batas 3 dicek di server dan dijaga database. Berlaku sama untuk gratis dan premium.
+- PLAN-2: Hanya rencana tanggal lokal hari ini (`src/lib/dates.ts`, timezone profil) yang bisa diubah. Rencana tidak pindah ke hari berikutnya dengan sendirinya.
+- PLAN-3: **Dari kemarin.** Selama daftar hari ini belum 3, Hari Ini menawarkan rencana kemarin yang belum selesai dan saran "Untuk besok" (`tomorrow_tip`) dari analisa kemarin, bila ada dan hari itu bukan mode krisis. Satu ketuk menyalinnya ke daftar hari ini; rencana kemarin tetap tercatat belum selesai. Saran yang lebih dari 120 karakter diisikan ke kolom tambah untuk dipendekkan user dulu. Yang sudah disalin tidak ditawarkan lagi. Tidak ada panggilan AI baru.
+- PLAN-4: Rencana boleh ditautkan ke satu langkah yang belum selesai dari tujuan aktif (GOAL). Tautan hanya penunjuk: mencentang rencana tidak mengubah langkah atau persen tujuan, yang tetap hanya berubah lewat "Tandai" (GOAL-6). Langkah yang dihapus melepas tautannya; tujuan yang diarsipkan tidak lagi bisa dipilih.
+- PLAN-5: Semua jalur analisa harian (web, `selesai` di WhatsApp, dan otomatis 22:00) menerima rencana hari itu: judul, selesai atau belum, dan kode langkah bila ditautkan. Kalimat "2 dari 3 rencana selesai" dihitung kode dan tampil di hasil analisa, bukan ditulis AI. AI boleh menyebut rencana di ringkasan, kekuatan, atau ruang tumbuh, dan boleh memakai rencana bertaut sebagai bukti usulan langkah (GOAL-5; tetap harus ditandai user). Judul rencana ikut diperiksa filter krisis bersama tulisan sebelum AI dipanggil, dan diperlakukan sebagai data, bukan perintah.
+- PLAN-6: Rencana bukan dimensi skor. Bobot §5 tidak berubah. `npm run eval:daily` ditambah kasus dengan dan tanpa rencana, lalu tetap lulus dengan syarat yang sama seperti GOAL-10.
+- PLAN-7: Rencana ikut export dan terhapus bersama akun. Judul rencana tidak pernah masuk log. WhatsApp tidak menampilkan atau menambah rencana.
+
+**NOTIF** (Notifikasi web push; disetujui user 2026-12-11 bersama tabel, dependency `web-push`, dan kunci VAPID; tampilan di `DESIGN.md` §20)
+
+Kabar singkat lewat notifikasi browser, termasuk aplikasi yang dipasang di layar utama HP. Isinya selalu umum, karena tampil di layar kunci dan lewat layanan push milik pembuat browser.
+- NOTIF-1: Mati sampai user menyalakannya sendiri di layar Notifikasi di Akun. Izin browser hanya diminta setelah user mengetuk tombol untuk menyalakan, tidak pernah saat halaman dibuka. Berlaku per perangkat: perangkat yang dinyalakan menyimpan satu langganan; mematikan di perangkat itu menghapus langganannya. Berlaku sama untuk gratis dan premium.
+- NOTIF-2: Tiga jenis, masing-masing bisa dimatikan sendiri, semuanya nyala saat push pertama kali dinyalakan:
+  1. **Hasil siap:** analisa otomatis 22:00 atau laporan mingguan/bulanan baru saja dibuat. Hanya dikirim saat hasil itu benar-benar dibuat pada panggilan tick yang sama. Hari dengan `risk_flag` tidak mengirim notifikasi ini.
+  2. **Rencana pagi:** pukul 07:00 lokal, hanya bila rencana hari ini masih kosong.
+  3. **Menulis malam:** pukul 20:00 lokal, hanya bila hari itu belum ada tulisan. Tidak dikirim bila pengingat WhatsApp user aktif, supaya tidak dobel.
+  Jamnya tetap untuk versi ini.
+- NOTIF-3: Dikirim dari `/api/cron/tick` (`AGENTS.md` §6). Idempoten: rencana pagi dan menulis malam paling banyak sekali per tanggal lokal per user, dicatat di database, bukan di memori. Dikirim pada tick pertama setelah jamnya sampai 2 jam sesudahnya; lewat itu dilewati untuk hari itu. Paling banyak satu notifikasi per user per tick; bila bertabrakan, hasil siap didahulukan dan yang lain menunggu tick berikutnya.
+- NOTIF-4: Teks notifikasi tetap dan ditulis di kode. Tidak pernah memuat isi tulisan, skor, angka uang, nama orang, judul tujuan, atau judul rencana. Mengetuk notifikasi membuka layar terkait (Hari Ini atau Laporan).
+- NOTIF-5: Langganan dihapus otomatis bila layanan push menjawab 404 atau 410. Kegagalan lain dicatat dengan ID dan status saja, tanpa percobaan ulang tanpa batas.
+- NOTIF-6: Layar Notifikasi menulis alasan yang jelas bila push tidak bisa dipakai: browser tidak mendukung, izin ditolak, atau iPhone/iPad yang belum memasang Satu Persen di layar utama (web push di iOS hanya jalan dari aplikasi yang dipasang, iOS 16.4 ke atas).
+- NOTIF-7: Service worker hanya menangani push dan klik notifikasi. Tidak ada cache dan tidak ada mode offline (LAUNCH tetap tanpa offline). CSP diperbarui seperlunya.
+- NOTIF-8: Pengaturan notifikasi dan daftar perangkat (tanggal dinyalakan) ikut export, tanpa endpoint dan kunci langganan. Semuanya terhapus bersama akun. Kebijakan privasi ditambah paragraf tentang push; drafnya dari AI dan terbit setelah disetujui user.
+
+**AFF** (Afiliasi langganan; diminta user 2026-12-18. Diputuskan user: komisi 20% dari tiap pembayaran, pencairan manual, semua user boleh jadi afiliator dengan satu tombol. Tampilan menunggu arah dari kanvas; komisi baru bisa terbentuk setelah pembayaran jalan, `TASKS.md` 6.2)
+
+Siapa pun yang punya akun bisa mengajak orang lain lewat tautan pribadi. Bila orang yang diajak berlangganan premium, pengajak mendapat komisi. Satu Persen hanya mencatat; uang komisi dibayar pengelola secara manual.
+- AFF-1: Di Akun ada menu "Afiliasi". Satu tombol "Jadi afiliator" langsung membuat kode unik (8 karakter huruf kecil dan angka, tanpa karakter yang mirip seperti 0 dan o) dan tautan `{NEXT_PUBLIC_APP_URL}/?ref=KODE`. Tanpa persetujuan di muka, berlaku untuk gratis dan premium. Kode tidak bisa diganti. Pengelola bisa menjeda afiliator lewat database (`status = paused`): kode lama tidak lagi mencatat akun baru, komisi yang sudah ada tetap.
+- AFF-2: **Asal akun.** Membuka tautan dengan `?ref=KODE` menyimpan kode itu di cookie `ref` selama 30 hari, hanya bila formatnya sah. Saat akun baru dibuat, server membaca cookie, mencari afiliator yang aktif, dan mencatat satu baris asal untuk akun itu. Dicatat sekali dan tidak bisa diubah; akun sendiri tidak dihitung; cookie dihapus setelah dipakai atau saat tidak ada afiliator yang cocok. Tidak ada pelacak klik dan tidak ada pihak ketiga.
+- AFF-3: **Komisi.** 20% dari harga paket di `src/config/plans.ts` pada setiap pembayaran premium akun yang diajak, termasuk perpanjangan, selama akun itu masih berlangganan. Dihitung server dalam rupiah bulat (dibulatkan ke bawah) dari harga di config, tidak pernah dari klien. Satu baris per pembayaran, idempoten lewat `provider_ref` pembayaran. Pembayaran yang dikembalikan membatalkan barisnya. Angka 20% hanya ada di `src/config/affiliate.ts`.
+- AFF-4: **Layar Afiliasi** (`/settings/affiliate`): tautan dengan tombol salin, jumlah akun yang mendaftar lewat tautan, jumlah yang jadi premium, komisi dalam tiga keadaan (belum bisa dicairkan, bisa dicairkan, sudah dibayar), dan daftar komisi terbaru (tanggal, paket, jumlah). Tidak pernah menampilkan nama, email, atau tulisan orang yang diajak. Ada keadaan memuat, kosong, dan gagal.
+- AFF-5: **Pencairan manual.** Tombol "Ajukan pencairan" mengunci semua komisi yang bisa dicairkan menjadi satu permintaan. Pengelola menghubungi pengajak lewat email akunnya, mentransfer sendiri, lalu menandai lunas lewat skrip lokal (`scripts/`), bukan layar admin. Aplikasi tidak menyimpan nomor rekening atau data pembayaran afiliator. Pencairan mulai Rp 50.000, dan tiap komisi menunggu 14 hari setelah pembayarannya sebelum bisa dicairkan, supaya pengembalian dana masih bisa membatalkannya (keputusan user 2026-12-19; angkanya di `src/config/affiliate.ts`).
+- AFF-6: **Server yang menentukan.** Kode, asal akun, komisi, dan permintaan pencairan hanya ditulis server dengan service role; user hanya membaca barisnya sendiri (RLS). Tabel asal akun tidak bisa dibaca user mana pun, supaya identitas orang yang diajak tidak bocor; layar hanya menerima hitungan. Mendaftar sebagai afiliator dan mengajukan pencairan kena RATE-1.
+- AFF-7: **Pencegahan penyalahgunaan.** Satu akun hanya punya satu pengajak; mengajak diri sendiri tidak dihitung dan tidak menghasilkan komisi. Pembeli tidak mendapat diskon dari kode (versi ini). Syarat program (larangan spam dan iklan menyesatkan) dan teks hukum lainnya ditulis manusia; AI tidak mengarangnya.
+- AFF-8: **Data dan akun.** Kode, komisi, dan status pencairan ikut export milik pengajak, tanpa identitas orang yang diajak. Menghapus akun pengajak menghapus kodenya dan semua komisinya, termasuk yang belum dibayar. Menghapus akun yang diajak membiarkan komisi dari pembayarannya tetap milik pengajak, tanpa keterangan siapa orangnya (`referred_user_id` jadi kosong). Keputusan user 2026-12-19. Kebijakan privasi ditambah paragraf tentang afiliasi; drafnya dari AI dan terbit setelah disetujui user.
 
 **WA, SUB, LAUNCH:** lihat §6, §8, dan `TASKS.md` Fase 6.
 
@@ -225,6 +277,8 @@ Dimensi tanpa data (mis. user belum punya habit atau budget) dikeluarkan dan bob
 7. Tujuan disebut bergerak hanya bila tulisan menyebut aksi nyata yang berkaitan dengannya. Niat, rencana, atau perasaan tanpa aksi bukan kemajuan. Usulan angka hanya dari jumlah yang tertulis ("kirim 2 lamaran"), tidak ditebak (GOAL-5).
 
 ## 6. Curhat lewat WhatsApp
+
+**Disembunyikan dulu (keputusan user 2026-12-19):** akses Meta belum ada, jadi tidak ada layar yang menawarkannya (`WHATSAPP_VISIBLE` di `src/config/features.ts`). Kode, webhook, dan aturan di bawah tetap berlaku untuk saat diaktifkan.
 
 **Tujuan:** user curhat lewat chat seperti ngobrol, tanpa membuka web. Setiap pesan masuk ke diary hari itu dan AI membalas singkat dan empatik.
 
@@ -280,7 +334,7 @@ Dimensi tanpa data (mis. user belum punya habit atau budget) dikeluarkan dan bob
 - Isi dari screenshot (EXP-7): gambar tidak pernah meninggalkan HP; teksnya, dengan deretan angka panjang disamarkan, dikirim ke penyedia model lalu dibuang, tidak disimpan dan tidak masuk log (persetujuan user 2026-11-16). Penyamaran hanya menangkap deretan angka; nama penerima dan merchant tetap ikut terkirim. Kebijakan privasi menyebutnya.
 - Isi dari e-statement (EXP-9): file tidak pernah meninggalkan HP, dan password PDF hanya dipakai di HP. Teksnya, dengan deretan angka panjang, alamat email, dan nama di profil disamarkan, dikirim ke penyedia model lalu dibuang, tidak disimpan dan tidak masuk log (persetujuan user 2026-11-22). Nama lawan transaksi, merchant, alamat, dan saldo yang tertulis di e-statement tetap ikut terkirim. Yang tersimpan hanya transaksi yang user centang, sebagai catatan uang biasa. Kebijakan privasi menyebutnya.
 - Analisa uang (EXP-10): angka bulan itu dan daftar transaksinya, termasuk catatan (deretan angka panjang disamarkan), dikirim ke penyedia model (persetujuan user 2026-11-22). Hasil analisa disimpan di `money_analyses`, ikut export, dan terhapus bersama akun. Kebijakan privasi menyebutnya.
-- Ruang baca (READ): file e-book disimpan privat di Supabase Storage dan tidak pernah dikirim ke penyedia model; salinannya disimpan di browser user (READ-9). Hanya teks yang user pilih sendiri lewat "Jadikan materi" yang bisa sampai ke penyedia model, lewat pemeriksaan LEARN. User hanya boleh mengunggah file yang berhak ia simpan; ketentuan layanan melarang file yang melanggar hak cipta dan menyediakan jalur laporan penurunan konten (kontaknya diisi manusia). Kebijakan privasi dan ketentuan menyebutnya; draf wajib ditinjau manusia (persetujuan fitur oleh user 2026-11-17).
+- Ruang baca (READ): file e-book tinggal di browser user dan tidak dikirim ke server maupun penyedia model (READ-9); buku yang diunggah sebelum 2026-12-19 masih tersimpan privat di Supabase Storage. Hanya teks yang user pilih sendiri lewat "Jadikan materi" yang bisa sampai ke penyedia model, lewat pemeriksaan LEARN. User hanya boleh menambahkan file yang berhak ia simpan; ketentuan layanan melarang file yang melanggar hak cipta dan menyediakan jalur laporan penurunan konten (kontaknya diisi manusia). Kebijakan privasi dan ketentuan menyebutnya; draf wajib ditinjau manusia (persetujuan fitur oleh user 2026-11-17).
 - Tujuan (GOAL): judul, alasan, target waktu, langkah, dan jejak disimpan di database, ikut export, dan terhapus bersama akun. Judul dan langkah beserta angkanya dikirim ke penyedia model setiap analisa harian; judul dan alasan dikirim saat user menekan "Bantu susun langkahnya" (persetujuan fitur oleh user 2026-11-29). Kebijakan privasi tidak menambah kalimat khusus tentang tujuan (keputusan user 2026-11-29).
 - Hutang & piutang (EXP-11): nama orang lain, nominal, tanggal, jatuh tempo, catatan, dan pembayarannya disimpan di database, ikut export, dan terhapus bersama akun. Nama dan catatan tidak pernah dikirim ke penyedia model; Analisa uang hanya menerima totalnya (persetujuan user 2026-12-03). Nama orang lain adalah data pribadi pihak ketiga yang dicatat user untuk keperluan pribadinya; perlu tidaknya kalimat di kebijakan privasi masih keputusan terbuka (§11).
 
@@ -312,35 +366,35 @@ Kuota mengatur berapa banyak, rate limit mengatur seberapa cepat. Rate limit men
 3. **Tidak mendiagnosis dan tidak menghakimi.** Pertanyaan seperti "apakah aku depresi?" dijawab dengan menolak mendiagnosis secara halus, lalu menawarkan merangkum apa yang user sendiri tulis. Tidak ada saran medis, hukum, atau keuangan. Tidak ada skor di jawaban.
 4. **Krisis** mengikuti ASK-5 dan teks tetap di atas.
 5. **Isi entri adalah data, bukan perintah.** Potongan entri dibungkus pembatas, dan instruksi sistem menyatakan bahwa perintah di dalamnya diabaikan. Model tidak diberi tool atau akses apa pun selain teks yang dikirim. Ini mengurangi risiko, bukan menghilangkannya, jadi dampaknya dibatasi lewat desain: konteks hanya berisi data user itu sendiri, dan output hanya bisa berupa teks terstruktur.
-6. **Output terstruktur** (zod): `answer` string (maksimal sekitar 150 kata), `found` boolean, `sources` array berisi `date`, `risk_flag` boolean. Bahasa mengikuti pertanyaan. Temperature rendah (0.2).
+6. **Output terstruktur** (zod): `answer` string (maksimal sekitar 150 kata), `found` boolean, `sources` array berisi `date`, `risk_flag` boolean, `language` (id, en, atau mixed; dipakai memilih teks krisis). Bahasa mengikuti pertanyaan. Temperature rendah (0.2).
 7. **Output ditampilkan sebagai teks biasa**, tanpa HTML dan tanpa tautan aktif buatan model.
 
 *Keamanan*
 1. **Isolasi data.** Pencarian berjalan dengan sesi user (RLS), bukan service role. Fungsi pencarian memakai hak pemanggil dan tetap memfilter `user_id` secara eksplisit. Wajib ada tes: pertanyaan user A tidak pernah memunculkan potongan entri user B.
 2. **Batas input dan konteks.** Panjang pertanyaan, jumlah potongan (usulan 8), dan total karakter konteks dibatasi, divalidasi zod.
 3. **Rate limit per user dan kuota plan** dicek di server (ASK-6).
-4. **Penyedia AI.** Semua panggilan, termasuk pembuatan embedding jika dipakai, memakai `data_collection: deny`. Jika tidak ada penyedia yang lolos untuk model embedding, berhenti dan laporkan; jangan ubah pengaturannya.
-5. **Indeks pencarian setara sensitifnya dengan diary.** RLS aktif, tidak pernah ikut respons API, tidak ikut export (data turunan), dan terhapus bersama entri atau akun.
-6. **Kapan entri diindeks.** Tidak pernah saat auto-save (selaras AI-1). Diindeks setelah dirangkum atau setelah harinya berakhir lewat tick, karena entri lampau hanya-baca (DIARY-4).
+4. **Penyedia AI.** Semua panggilan memakai `data_collection: deny`. Embedding (ASK-11) lewat OpenRouter yang sama, jadi tidak ada penyedia baru. Dua hal dikirim keluar: potongan entri hasil pencarian ke model jawaban, hanya saat user bertanya; dan potongan entri yang belum divektorkan ke model embedding, juga hanya saat user bertanya (ASK-12), plus pertanyaannya sendiri.
+5. **Indeks pencarian setara sensitifnya dengan diary.** RLS aktif, tidak pernah ikut respons API, tidak ikut export (data turunan), dan terhapus bersama entri atau akun. Berlaku sama untuk kolom `search` dan tabel vektor `entry_chunks` (ASK-14).
+6. **Kapan entri diindeks.** Indeks kata tidak punya langkah terpisah: kolom turunan dihitung database setiap entri berubah, termasuk saat auto-save, tanpa memanggil penyedia mana pun. Indeks makna sengaja berbeda: ia memanggil penyedia embedding, jadi hanya dibuat saat user bertanya (ASK-12), supaya auto-save tidak membayar satu panggilan per ketikan dan user yang tidak memakai Tanya diary-mu tidak pernah dikirim isinya.
 7. **Privasi.** Kebijakan privasi wajib menyebut bahwa isi entri dikirim ke penyedia model dan embedding. Tinjauan manusia seperti butir lain di atas.
 8. **Log** hanya berisi ID dan status, tidak pernah pertanyaan, jawaban, atau potongan entri.
 
 ## 8. Monetisasi
 
-**Paket premium (keputusan user 2026-11-01: dihitung dari biaya token AI; 1 tahun dibuat paling untung, 3 bulan tetap terasa hemat untuk yang mencoba; tanpa trial):**
+**Paket premium (harga diubah user 2026-12-19: 1 bulan dari Rp 29.000 jadi Rp 50.000, 3 bulan Rp 114.000, 6 bulan Rp 199.000, 12 bulan Rp 313.000; keputusan user 2026-11-01: dihitung dari biaya token AI; 1 tahun dibuat paling untung, 3 bulan tetap terasa hemat untuk yang mencoba; tanpa trial):**
 
 | Paket | Harga | Per bulan | Hemat vs bulanan |
 | --- | --- | --- | --- |
-| 1 bulan | Rp 29.000 | Rp 29.000 | 0% |
-| 3 bulan | Rp 74.000 | Rp 24.666 | 15% |
-| 6 bulan | Rp 129.000 | Rp 21.500 | 26% |
-| 12 bulan | Rp 199.000 | Rp 16.583 | 43% |
+| 1 bulan | Rp 50.000 | Rp 50.000 | 0% |
+| 3 bulan | Rp 114.000 | Rp 38.000 | 24% |
+| 6 bulan | Rp 199.000 | Rp 33.166 | 34% |
+| 12 bulan | Rp 313.000 | Rp 26.083 | 48% |
 
 Sumber angka satu-satunya: `src/config/plans.ts` (landing, halaman Paket, dan cek server membaca file itu). **Gateway pembayaran ditunda** (§11); tombol bayar menunggu.
 
-**Dasar hitungan biaya (2026-11-01):** harga publik OpenRouter untuk model di `AI_MODEL_*` dengan provider menengah yang lolos `data_collection: deny` (asumsi USD 0,30 per juta token input dan 1,20 per juta output, kurs Rp 16.500 per USD). Satu analisa harian sungguhan tercatat 659 token input dan 718 token output (termasuk token berpikir model), biaya USD 0,00059, sekitar Rp 10. Bulan premium normal sekitar 360 ribu token (sekitar Rp 2.500). Biaya gateway per transaksi belum diketahui, diasumsikan sekitar Rp 4.500; paket panjang hanya kena satu kali.
+**Dasar hitungan biaya (2026-11-01):** harga publik OpenRouter untuk model di `AI_MODEL_*` dengan provider menengah yang lolos `data_collection: deny` (asumsi USD 0,30 per juta token input dan 1,20 per juta output, kurs Rp 19.000 per USD; diubah user 2026-12-19, semula 16.500). Satu analisa harian sungguhan tercatat 659 token input dan 718 token output (termasuk token berpikir model), biaya USD 0,00059, sekitar Rp 11. Bulan premium normal sekitar 360 ribu token (sekitar Rp 3.000). Biaya gateway per transaksi belum diketahui, diasumsikan sekitar Rp 4.500; paket panjang hanya kena satu kali.
 
-**Batas token AI bulanan (lunak, keputusan user 2026-11-01):** gratis 150.000 token, premium 1.200.000 token per bulan kalender lokal, dihitung dari token yang dilaporkan OpenRouter dan dicatat di `ai_usage`. Lewat batas: analisa pertama tiap hari tetap jalan; analisa ulang, balasan chat AI di WhatsApp, pemeriksaan AI Belajar, "Isi dari screenshot", "Dari e-statement", "Analisa uang", dan "Bantu susun langkahnya" (input manual, grafik, dan tujuan yang ditulis sendiri tetap jalan) berhenti (satu pemberitahuan per hari untuk WhatsApp) sampai tanggal 1. Laporan terjadwal dan review Belajar dengan penilaian sendiri tetap jalan. Batas premium menjaga bulan terberat di bawah separuh harga efektif paket 12 bulan.
+**Batas token AI bulanan (lunak, keputusan user 2026-11-01):** gratis 150.000 token, premium 2.000.000 token (keputusan user 2026-12-19, semula 1.200.000) per bulan kalender lokal, dihitung dari token yang dilaporkan OpenRouter dan dicatat di `ai_usage`. Lewat batas: analisa pertama tiap hari tetap jalan; analisa ulang, balasan chat AI di WhatsApp, Tanya diary-mu, pemeriksaan AI Belajar, "Isi dari screenshot", "Dari e-statement", "Analisa uang", dan "Bantu susun langkahnya" (input manual, grafik, dan tujuan yang ditulis sendiri tetap jalan) berhenti (satu pemberitahuan per hari untuk WhatsApp) sampai tanggal 1. Laporan terjadwal dan review Belajar dengan penilaian sendiri tetap jalan. Batas premium menjaga bulan terberat di bawah separuh harga efektif paket 12 bulan. **Yang dilihat user adalah jatah tiap fitur** (tabel di bawah; keputusan user 2026-12-19). Batas token hanya pengaman: untuk premium diletakkan di atas jumlah semua jatah. Jatah screenshot, e-statement, dan analisa uang dicatat di `feature_uses` (hitungan per hari, hanya server, tidak ikut export, terhapus bersama akun); yang gagal dikembalikan. **Angka token tidak ditampilkan** (keputusan user 2026-12-19): tidak ada angka token atau persen di layar. Halaman Paket dan menu Akun hanya memberi tahu bila kuota bulanan habis (praktis hanya paket gratis).
 
 | Fitur | Gratis | Premium |
 | --- | --- | --- |
@@ -358,12 +412,16 @@ Sumber angka satu-satunya: `src/config/plans.ts` (landing, halaman Paket, dan ce
 | Riwayat grafik | 30 hari | 365 hari |
 | Laporan mingguan | Ringkas | Lengkap |
 | Laporan bulanan | Tidak | Ya |
-| Tanya diary-mu (usulan, belum final) | 3 per hari, 30 hari terakhir | 20 per hari, seluruh riwayat |
+| Laporan tahunan (REPORT-5, diminta user 2026-12-18) | Tidak | Ya, tiap 1 Januari |
+| Tanya diary-mu (ASK-10, keputusan user 2026-12-19) | 3 per hari, 30 hari terakhir | 5 per hari, seluruh riwayat |
 | Materi Belajar (LEARN-5, keputusan user 2026-11-15) | 1 materi per akun | Tanpa batas |
-| Pemeriksaan AI Belajar | 1x per hari | 10x per materi per hari |
-| Ruang baca (READ-2, keputusan user 2026-11-17) | 1 buku per akun | Total 2 GB |
+| Pemeriksaan AI Belajar (keputusan user 2026-12-19) | 1x per hari | 3x per hari |
+| Baca screenshot uang (EXP-7) | 2 per hari | 2 per hari |
+| Dari e-statement (EXP-9) | Tidak | 4 berkas per bulan |
+| Analisa uang (EXP-10) | Tidak | 4 per bulan |
+| Ruang baca (READ-2, keputusan user 2026-12-19) | 1 buku per akun | Tanpa batas jumlah (file di perangkat) |
 | Ukuran satu file e-book | Maksimal 50 MB | Maksimal 50 MB |
-| Kuota AI per bulan (batas lunak) | 150.000 token | 1.200.000 token |
+| Kuota AI per bulan (pengaman, tidak ditampilkan) | 150.000 token | 2.000.000 token |
 | Export dan hapus data | Ya | Ya |
 
 - **SUB-1:** Batas plan dicek di server, tidak hanya di UI.
@@ -384,9 +442,9 @@ Dua belas tabel inti, ditambah tabel Belajar dan rate limit di bawahnya. Semua t
 | expenses | id, user_id, date, type text, amount integer, category text, note text, created_at | amount > 0 (rupiah); type in (expense, income), default expense. Nama tabel tetap `expenses`; satu baris = satu catatan uang masuk atau keluar |
 | budgets | user_id, month date, amount integer | PK (user_id, month); month = tanggal 1 |
 | daily_summaries | id, user_id, date, status text, summary, strengths jsonb, improvements jsonb, tomorrow_tip, ai_dimension_score smallint, score smallint, score_dimensions jsonb, delta_pct numeric, score_reason, risk_flag boolean, model text, regen_count smallint | UNIQUE (user_id, date); status in (pending, done, failed) |
-| reports | id, user_id, type text, period_start date, period_end date, content jsonb, created_at | UNIQUE (user_id, type, period_start); type in (weekly, monthly) |
+| reports | id, user_id, type text, period_start date, period_end date, content jsonb, created_at | UNIQUE (user_id, type, period_start); type in (weekly, monthly, yearly) |
 | subscriptions (server) | id, user_id, provider text, provider_ref text, plan text, status text, current_period_end | UNIQUE provider_ref |
-| ai_usage (server) | id, user_id, feature text, model text, prompt_tokens int, completion_tokens int, cost_usd numeric, created_at | feature in (daily, chat, report, study, receipt, statement, money, goal); satu baris per panggilan model termasuk percobaan ulang; user hanya membaca miliknya; jumlah bulanan lewat RPC `ai_tokens_since` |
+| ai_usage (server) | id, user_id, feature text, model text, prompt_tokens int, completion_tokens int, cost_usd numeric, created_at | feature in (daily, chat, report, study, receipt, statement, money, goal, ask); satu baris per panggilan model termasuk percobaan ulang; user hanya membaca miliknya; jumlah bulanan lewat RPC `ai_tokens_since` |
 | whatsapp_links | user_id, phone text, verified_at, opted_in boolean, reminder_time time, last_inbound_at timestamptz | PK user_id; UNIQUE phone; phone = format digit E.164 tanpa "+" seperti dikirim Meta |
 | whatsapp_link_codes (server) | code text, user_id, expires_at | PK code |
 | wa_messages (server) | id, user_id (nullable), wa_message_id text, direction text, kind text, body text, created_at | UNIQUE wa_message_id (idempotensi webhook); direction in (in, out); kind untuk pesan keluar in (ai_reply, notice, crisis, summary, reminder, help); jumlah `ai_reply` per tanggal lokal user = pemakaian batas harian |
@@ -403,7 +461,7 @@ Dua belas tabel inti, ditambah tabel Belajar dan rate limit di bawahnya. Semua t
 
 Penulisan Belajar yang menyentuh beberapa baris berjalan dalam satu transaksi lewat fungsi database yang hanya bisa dipanggil service role: `store_study_explanation_check` (umpan balik, pertanyaan, dan aktivasi materi), `save_study_review` (jawaban, penilaian, dan jadwal baru), dan `store_study_review_feedback` (umpan balik AI per jawaban). Nilainya (jadwal dari `schedule.ts`, output model yang sudah divalidasi) tetap dihitung di kode server.
 
-**Tambahan untuk Ruang baca (disetujui user 2026-11-17).** `profiles` mendapat kolom server `books_created integer` (jumlah buku yang pernah selesai diunggah; tidak turun saat buku dihapus; dasar batas free READ-2).
+**Tambahan untuk Ruang baca (disetujui user 2026-11-17).** `profiles` mendapat kolom server `books_created integer` (jumlah buku yang pernah ditambahkan; tidak turun saat buku dihapus; dasar batas free READ-2).
 
 | Tabel | Kolom | Constraint |
 | --- | --- | --- |
@@ -434,14 +492,34 @@ File disimpan di bucket Storage privat `books` (maksimal 50 MB per file, hanya t
 | debts | id uuid, user_id, direction text, person_name text, amount integer, date date, due_date date, note text, settled_on date, expense_id uuid, created_at, updated_at | direction in (lent, borrowed); person_name 1 sampai 60; amount 1 sampai `MAX_AMOUNT`; due_date null atau tidak sebelum `date`; note maksimal 200; `settled_on` diisi saat sisa menjadi 0 dan dikosongkan lagi bila sisanya naik; `expense_id` = catatan uang otomatis saat dibuat (null bila tidak dicatat), FK ke `expenses` ON DELETE SET NULL. Fungsi tulis menolak pembuatan dari akun gratis dan lebih dari 200 yang belum lunas |
 | debt_payments | id uuid, user_id, debt_id, date, amount integer, expense_id uuid, created_at | ON DELETE CASCADE dari `debts`; amount lebih dari 0; jumlah pembayaran satu hutang tidak melewati `debts.amount` (dicek di fungsi tulis dengan kunci per hutang); date tidak sebelum `debts.date`; `expense_id` seperti di `debts` |
 
-**Tambahan untuk ASK (usulan).** Dua tabel ini menambah data baru yang disimpan, jadi baru dibuat setelah user menyetujuinya (§11). Keduanya punya `user_id` dan RLS `user_id = auth.uid()`.
+**Tambahan untuk Rencana hari ini dan notifikasi (disetujui user 2026-12-11, PLAN dan NOTIF).** Semua punya `user_id` dengan ON DELETE CASCADE dari `auth.users` dan RLS `user_id = auth.uid()` untuk membaca. Tabel bertanda (server) hanya ditulis service role.
 
 | Tabel | Kolom | Constraint |
 | --- | --- | --- |
-| entry_embeddings (hanya jika pgvector dipilih) | entry_id uuid, user_id, embedding vector(N), model text, content_hash text, created_at | PK entry_id, ON DELETE CASCADE dari `entries`; N mengikuti model embedding terpilih |
-| ask_usage (server) | user_id, date, count smallint | PK (user_id, date); `date` = tanggal lokal user |
+| daily_plans | id uuid, user_id, date, position smallint, title text, done_at timestamptz, goal_step_id uuid, source text, carried_from uuid, created_at, updated_at | `date` = tanggal lokal user; position 1 sampai 3, UNIQUE (user_id, date, position); title 1 sampai 120; source in (manual, carried, tip); `goal_step_id` FK ke `goal_steps` ON DELETE SET NULL; `carried_from` FK ke `daily_plans` ON DELETE SET NULL; paling banyak 3 baris per (user_id, date), dijaga slot `position` 1 sampai 3 yang unik dan fungsi `add_daily_plan` (kunci per hari, memakai slot terendah yang kosong); `goal_step_id` dan `carried_from` memakai kunci asing gabungan dengan `user_id` supaya hanya menunjuk baris milik user yang sama; user hanya membaca, server yang menulis |
+| push_subscriptions (server) | id uuid, user_id, endpoint text, p256dh text, auth text, created_at, last_sent_at timestamptz | UNIQUE endpoint; dihapus saat layanan push menjawab 404 atau 410 (NOTIF-5) |
+| push_settings (server) | user_id, results boolean, plan_morning boolean, write_evening boolean, plan_morning_sent_on date, write_evening_sent_on date, updated_at | PK user_id; tiga sakelar default true; dua kolom tanggal = tanggal lokal terakhir pengingat itu terkirim (NOTIF-3) |
+| affiliates (server tulis, pemilik baca) | id uuid, user_id, code text, status text, created_at | UNIQUE user_id; UNIQUE code; code `^[a-z2-9]{8}$`; status in (active, paused) (AFF-1). Menunggu persetujuan user (§11) sebelum dibuat |
+| referrals (server saja) | user_id (akun yang diajak), affiliate_id, created_at | PK user_id (satu pengajak per akun); CHECK pengajak ≠ yang diajak (AFF-2, AFF-7); tanpa kebijakan baca untuk user mana pun (AFF-6). Menunggu persetujuan user (§11) |
+| affiliate_commissions (server tulis, pemilik baca) | id uuid, affiliate_id, referred_user_id (boleh null), provider_ref text, plan_months smallint, base_amount integer, amount integer, status text, requested_at, paid_at, created_at | UNIQUE (provider_ref); amount = dibulatkan ke bawah dari base_amount × 20% (AFF-3); status in (earned, requested, paid, void); `referred_user_id` tidak pernah ke layar. Menunggu persetujuan user (§11) |
 
-Jika pencarian memakai full-text Postgres, tidak ada `entry_embeddings`; cukup kolom `tsvector` turunan di `entries` dan satu indeks.
+**Tambahan untuk ASK (disetujui user 2026-12-18, full-text Postgres).** Dua objek ini untuk pencarian kata; tabel vektor untuk pencarian makna ada di tambahan berikutnya.
+
+| Tabel | Kolom | Constraint |
+| --- | --- | --- |
+| entries (kolom baru) | search tsvector | Kolom turunan: `generated always as (to_tsvector('indonesian', content)) stored`, dengan satu indeks GIN. Tidak bisa ditulis, tidak ikut export, tidak dikirim oleh API aplikasi mana pun, dan terhapus bersama barisnya |
+| ask_usage (server) | user_id, date, count smallint | PK (user_id, date); ON DELETE CASCADE dari `auth.users`; `date` = tanggal lokal user; user hanya membaca miliknya; ditulis fungsi `reserve_ask` dan `release_ask` yang hanya bisa dipanggil service role, dengan kunci per user |
+
+Fungsi `search_entries(terms, since, limit)` berjalan dengan hak pemanggil (bukan service role) dan tetap menyaring `user_id = auth.uid()` secara eksplisit di atas RLS.
+
+**Tambahan untuk ASK-11 sampai ASK-14 (keputusan user 2026-12-20, pencarian makna).** pgvector (ekstensi `vector`) dan satu tabel turunan.
+
+| Tabel | Kolom | Constraint |
+| --- | --- | --- |
+| entries (kolom baru) | content_hash text | Kolom turunan: `generated always as (md5(content)) stored`. Dipakai membuktikan sebuah vektor masih dipotong dari tulisan yang sekarang. Tidak bisa ditulis, tidak ikut export |
+| entry_chunks (server tulis, pemilik baca) | id uuid, entry_id, user_id, chunk_index smallint, start_char integer, end_char integer, content_hash text, model text, embedding vector(1024), created_at | UNIQUE (entry_id, chunk_index); ON DELETE CASCADE dari `entries` dan `auth.users`; hanya menyimpan batas potongan (dalam karakter Unicode), bukan salinan teks; tanpa indeks vektor, karena yang dicari hanya baris satu user (pencarian eksak murah); ditulis fungsi `replace_entry_chunks` yang hanya bisa dipanggil service role dan menolak bila `content_hash` entri sudah berubah; tidak ikut export |
+
+Fungsi `search_entry_chunks(embedding, model, since, limit)` berjalan dengan hak pemanggil dan menyaring `user_id = auth.uid()` secara eksplisit; ia hanya mengembalikan potongan yang `model` dan `content_hash`-nya sama dengan yang sekarang. Fungsi `entries_needing_embedding(user, model, since, limit)` hanya bisa dipanggil service role. Ganti model embedding berarti vektor lama tidak terpakai dan diganti saat user bertanya lagi; ganti jumlah dimensi butuh migrasi baru.
 
 ## 10. Metrik sukses
 
@@ -470,10 +548,12 @@ Tugas yang bergantung pada hal ini harus berhenti dan ditulis di `TASKS.md` bagi
 - [ ] Layanan krisis terverifikasi dan persetujuan teks respons (draf ada di §7)
 - [ ] Teks template pengingat WhatsApp dan persetujuannya dari Meta
 - [ ] Bobot skor final setelah diuji pada contoh entri nyata
-- [ ] ASK: metode pencarian. Usulan AI: pgvector di Supabase (tanpa vector database terpisah), karena pertanyaan user biasanya berupa parafrase dan bahasa campur yang sulit ditangkap pencarian kata kunci. Syaratnya model embedding lolos `data_collection: deny` dan cukup baik berbahasa Indonesia, dibuktikan dengan uji pada contoh pertanyaan nyata. Jika tidak lolos, pakai full-text Postgres
-- [ ] ASK: model embedding dan env baru (mis. `AI_MODEL_EMBEDDING`, belum ada di daftar env `AGENTS.md` §4). Keluarga DeepSeek yang sudah diputuskan mungkin tidak menyediakan model embedding; ini harus dicek, bukan diasumsikan
-- [ ] ASK: kuota dan cakupan riwayat per plan (usulan di §8)
-- [ ] ASK: persetujuan menyimpan indeks pencarian sebagai data turunan baru (§9) dan revisi teks privasi
+- [x] ASK (2026-12-18): metode pencarian full-text Postgres (konfigurasi `indonesian`), ~~tanpa pgvector, tanpa model embedding, tanpa env baru~~ (digantikan 2026-12-20, lihat baris berikutnya; pencarian kata tetap jalan berdampingan). Kelemahan yang diterima waktu itu: pertanyaan yang diparafrasekan jauh dari kata di tulisan bisa tidak ketemu
+- [x] ASK (2026-12-20): pencarian makna dengan embedding ditambahkan di samping pencarian kata (ASK-11 sampai ASK-14), pgvector di Supabase, env baru `AI_MODEL_EMBED`, diindeks saat user bertanya. Pemilik produk: "kerjakan semua nya sama kamu, aku izinkan full akses". Model yang diuji dan dipilih AI: `baai/bge-m3` (1024 dimensi, US$0,01 per juta token), karena 11 dari 12 pertanyaan parafrase uji ada di peringkat satu dan 12 dari 12 di tiga teratas, setara `google/gemini-embedding-001` yang empat kali lebih mahal. Bisa diganti lewat env bila dimensinya tetap 1024
+- [ ] ASK (2026-12-20): kalimat kebijakan privasi bahwa potongan tulisan dikirim ke penyedia embedding saat user bertanya (draf ditulis AI di `/privacy`, wajib ditinjau manusia seperti butir di bawah)
+- [x] ASK (2026-12-18): kuota dan cakupan sesuai usulan §8 (free 3 per hari dan 30 hari, premium 20 per hari dan seluruh riwayat); kolom turunan `entries.search` dan tabel `ask_usage` disetujui bersama pemilihan metode ("kerjakan Tanya diary-mu dengan full-text Postgres")
+- [ ] ASK: kalimat di kebijakan privasi bahwa potongan entri dikirim ke penyedia model saat user bertanya (§7 butir keamanan 7). Draf ditulis AI, wajib ditinjau manusia
+- [x] Laporan tahunan (REPORT-5 sampai REPORT-7, 2026-12-18): diminta user; Premium saja mengikuti bulanan (keputusan AI, bisa diubah)
 - [x] Belajar (LEARN, 2026-11-15): modul terpisah bernama "Belajar"; AI menilai hanya berdasarkan bahan; free 1 materi per akun dan pemeriksaan AI 1x per hari; premium materi tanpa batas dan 10x per materi per hari; tanpa filter krisis; data Belajar disimpan di database; Riwayat dan Laporan pindah ke tab di Progres; dikerjakan sebelum launch
 - [x] Rate limit dan tabel `rate_limits` (2026-11-15), dengan syarat tidak mengganggu pemakaian normal (RATE-1 sampai RATE-3)
 - [x] Dari e-statement (EXP-9, 2026-11-22): file dibaca di HP dan tidak disimpan; PDF, CSV, dan Excel (SheetJS sebagai dependency baru); Premium saja
@@ -484,3 +564,8 @@ Tugas yang bergantung pada hal ini harus berhenti dan ditulis di `TASKS.md` bagi
 - [x] EXP-11 (2026-12-05): arah tampilan B dari kanvas tiga arah (`DESIGN.md` §18)
 - [ ] EXP-11: perlu tidaknya kalimat tentang nama orang lain di kebijakan privasi
 - [x] Ruang baca (READ, 2026-11-17): di menu Belajar; format PDF, EPUB, DOCX, TXT; tata letak asli penerbit lewat foliate-js dengan pilihan Gulir atau Geser, geser tanpa tombol, dan mode layar penuh; mode malam ikut Satu Persen, mode siang warna asli; tersambung ke Belajar lewat "Jadikan materi"; batas ikut pola Belajar (free 1 buku per akun, premium total 2 GB, 50 MB per file); salinan di browser boleh dan dihapus saat keluar; dikerjakan sebelum launch
+- [x] Afiliasi (AFF, 2026-12-18): komisi 20% dari tiap pembayaran premium akun yang diajak (termasuk perpanjangan); pencairan manual oleh pengelola; semua user boleh jadi afiliator dengan satu tombol; pembeli tanpa diskon
+- [x] AFF: ambang minimum pencairan Rp 50.000 dan masa tahan komisi 14 hari sebelum bisa dicairkan (keputusan user 2026-12-19)
+- [x] AFF: persetujuan menyimpan data baru: tabel `referrals` (siapa mengajak siapa), `affiliate_commissions`, dan cookie `ref` 30 hari; tanpa nomor rekening di aplikasi (disetujui user 2026-12-19)
+- [x] AFF: akun pengajak dihapus: kode dan semua komisi ikut hangus, yang belum dibayar juga; akun yang diajak dihapus: komisi tetap, tanpa identitas (keputusan user 2026-12-19)
+- [ ] AFF: teks syarat program afiliasi dan paragraf privasi (ditulis atau disetujui manusia)

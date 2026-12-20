@@ -176,14 +176,22 @@ test.beforeEach(() => {
   test.skip(!stackUp, "Supabase lokal tidak jalan");
 });
 
-test("Unggah lewat Belajar: file dicek di HP, terunggah, terbaca, dan slot free habis walau dihapus (READ-1, READ-2, READ-10)", async ({ page }) => {
+test("Tambah lewat Belajar: file dicek, disimpan di perangkat saja, terbaca, dan slot free habis walau dihapus (READ-1, READ-2, READ-9, READ-10)", async ({ page }) => {
   await signIn(page.context(), uploader as TestUser);
   await page.goto("/learn");
 
   const shelf = page.getByRole("region", { name: "Ruang baca" });
-  await expect(shelf).toContainText("Unggah PDF, EPUB, DOCX, atau TXT untuk dibaca di sini");
+  await expect(shelf).toContainText("Tambahkan PDF, EPUB, DOCX, atau TXT untuk dibaca di sini");
 
-  // A renamed file is refused before anything is uploaded.
+  // Nothing of a book may reach Storage.
+  const uploads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/storage/v1/")) {
+      uploads.push(request.url());
+    }
+  });
+
+  // A renamed file is refused before anything is saved.
   await page.locator("#book-file").setInputFiles({
     name: "palsu.pdf",
     mimeType: "application/pdf",
@@ -197,13 +205,18 @@ test("Unggah lewat Belajar: file dicek di HP, terunggah, terbaca, dan slot free 
   await expect(row).toBeVisible({ timeout: 30_000 });
   await expect(row).toContainText("EPUB · 4 KB");
   await expect(shelf).toContainText("Paket gratis memuat 1 buku");
-  await expect(shelf.getByRole("button", { name: "Unggah buku" })).toHaveCount(0);
+  await expect(shelf.getByRole("button", { name: "Tambah buku" })).toHaveCount(0);
+  await expect(shelf).toContainText("Buku disimpan di perangkat ini saja.");
 
-  const [book] = await readRows<{ id: string; status: string; size_bytes: number }>(
+  const [book] = await readRows<{ id: string; status: string; size_bytes: number; storage_path: string | null }>(
     "books",
-    `user_id=eq.${uploader?.id}&select=id,status,size_bytes`,
+    `user_id=eq.${uploader?.id}&select=id,status,size_bytes,storage_path`,
   );
-  expect(book).toMatchObject({ status: "ready", size_bytes: readFileSync(fixture("catatan-kecil.epub")).length });
+  expect(book).toMatchObject({
+    status: "ready",
+    size_bytes: readFileSync(fixture("catatan-kecil.epub")).length,
+    storage_path: null,
+  });
 
   await row.click();
   await page.waitForURL(`**/read/${book.id}`);
@@ -212,14 +225,14 @@ test("Unggah lewat Belajar: file dicek di HP, terunggah, terbaca, dan slot free 
   // Deleting frees nothing on the free plan.
   await page.getByRole("button", { name: "Pengaturan baca" }).click();
   await page.getByRole("button", { name: "Hapus buku" }).click();
-  await expect(page.getByText("Paket gratis hanya bisa mengunggah 1 buku")).toBeVisible();
+  await expect(page.getByText("Paket gratis hanya memuat 1 buku")).toBeVisible();
   await page.getByRole("button", { name: "Ya, hapus" }).click();
   await page.waitForURL("**/learn");
   await expect(page.getByRole("region", { name: "Ruang baca" })).toContainText("Paket gratis memuat 1 buku");
   expect(await readRows("books", `user_id=eq.${uploader?.id}&select=id`)).toEqual([]);
 
-  const file = await fetch(`${url}/storage/v1/object/info/books/${uploader?.id}/${book.id}`, { headers: serviceHeaders });
-  expect(file.status).toBeGreaterThanOrEqual(400);
+  expect(uploads).toEqual([]);
+  expect(await page.evaluate(async (id) => (await (await caches.open(`satupersen-books-${id}`)).keys()).length, uploader?.id)).toBe(0);
 });
 
 test("Pembaca EPUB: CSP nonce, Gulir dan Geser diingat, posisi tersimpan dan dibuka lagi (READ-3, READ-4, READ-6, READ-8)", async ({ page }) => {
@@ -326,7 +339,7 @@ test("PDF, DOCX, dan TXT terbuka di pembaca yang sama; PDF per halaman (READ-1, 
   await expect(page.getByText("Hlm 2 dari 2")).toBeVisible();
 });
 
-test("Salinan buku disimpan di browser dan dihapus saat keluar akun (READ-9)", async ({ page }) => {
+test("Salinan buku lama disimpan di perangkat dan tetap ada setelah keluar akun (READ-9)", async ({ page }) => {
   const cacheNames = () => page.evaluate(() => caches.keys());
 
   await signIn(page.context(), formats as TestUser);
@@ -350,7 +363,44 @@ test("Salinan buku disimpan di browser dan dihapus saat keluar akun (READ-9)", a
   await page.goto("/settings");
   await page.getByRole("button", { name: "Keluar" }).click();
   await page.waitForURL("**/login");
-  expect((await cacheNames()).filter((name) => name.startsWith("satupersen-books-"))).toEqual([]);
+  expect(await cacheNames()).toContain(`satupersen-books-${formats?.id}`);
+});
+
+test("Buku yang tidak ada di perangkat ini: file yang sama diminta lagi, lalu terbuka (READ-9)", async ({ page }) => {
+  const user = await createTestUser("read-missing", true);
+
+  try {
+    await signIn(page.context(), user);
+    await page.goto("/learn");
+    await page.locator("#book-file").setInputFiles(fixture("catatan-kecil.epub"));
+    const row = page.getByRole("region", { name: "Ruang baca" }).getByRole("link", { name: /catatan-kecil/ });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    const [book] = await readRows<{ id: string }>("books", `user_id=eq.${user.id}&select=id`);
+
+    // As on a second device, or after the browser cleared its storage.
+    await page.evaluate((id) => caches.delete(`satupersen-books-${id}`), user.id);
+    await openReader(page, book.id);
+    await expect(page.getByRole("heading", { name: "Buku ini tidak ada di perangkat ini" })).toBeVisible();
+
+    for (const scheme of colorSchemes) {
+      await applyColorScheme(page, scheme);
+      await expectNoHorizontalScroll(page);
+      await expectNoSeriousAxeViolations(page);
+      await expectTouchTargetsAtLeast44(page);
+    }
+
+    await page.locator("#missing-book-file").setInputFiles({
+      name: "lain.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.concat([readFileSync(fixture("catatan-kecil.epub")), Buffer.from("x")]),
+    });
+    await expect(page.getByText("Ini bukan file yang sama dengan buku ini.")).toBeVisible();
+
+    await page.locator("#missing-book-file").setInputFiles(fixture("catatan-kecil.epub"));
+    await bookFrameWith(page, "Kebanyakan dari kita belajar");
+  } finally {
+    await deleteTestUser(user);
+  }
 });
 
 test("Buku milik user lain tidak bisa dibuka lewat URL (READ-8, PRD §7)", async ({ page }) => {

@@ -4,15 +4,15 @@ import { MAX_SOURCE_LENGTH, MAX_TITLE_LENGTH } from "@/lib/study/rules";
 /**
  * Rules of Ruang baca (PRD.md READ-1, READ-2, READ-7) that the screens, the
  * server actions, and the reader share. Pure functions, tested in rules.test.ts.
- * The database repeats the size cap and the plan limits
- * (supabase/migrations/20261117000000_reading_room.sql).
+ * The database repeats the size cap (20261117000000_reading_room.sql) and the
+ * free limit (20261219020000_books_on_device.sql).
  */
 
 export const BOOK_FORMATS = ["pdf", "epub", "docx", "txt"] as const;
 
 export type BookFormat = (typeof BOOK_FORMATS)[number];
 
-/** 50 MB per file, the same in the bucket, the table check, and here. */
+/** 50 MB per file, the same in the table check and here; the reader holds the whole file in memory. */
 export const MAX_BOOK_BYTES = 50 * 1024 * 1024;
 
 /** How many bytes from the start of a file `detectBookFormat` needs. */
@@ -139,21 +139,14 @@ export function progressPercent(progress: number | null | undefined): number | n
   return Math.round(Math.min(1, Math.max(0, progress)) * 100);
 }
 
-export type BookRoom =
-  | { ok: true }
-  | { ok: false; reason: "too_large" | "limit" | "storage_full"; message: string };
+export type BookRoom = { ok: true } | { ok: false; reason: "too_large" | "limit"; message: string };
 
 /**
- * Whether one more book of `size` bytes fits (READ-2). The server decides again
- * inside the database under a lock; this gives the screen the same answer
- * before anything is uploaded.
+ * Whether one more book of `size` bytes may be added (READ-2). The server decides
+ * the free slot again inside the database under a lock; this gives the screen the
+ * same answer before the file is saved.
  */
-export function bookRoom(input: {
-  plan: Plan;
-  booksCreated: number;
-  usedBytes: number;
-  size: number;
-}): BookRoom {
+export function bookRoom(input: { plan: Plan; booksCreated: number; size: number }): BookRoom {
   if (input.size < 1 || input.size > MAX_BOOK_BYTES) {
     return { ok: false, reason: "too_large", message: "Ukuran file maksimal 50 MB." };
   }
@@ -165,16 +158,6 @@ export function bookRoom(input: {
       ok: false,
       reason: "limit",
       message: "Paket gratis memuat 1 buku. Buku lebih banyak ada di Premium.",
-    };
-  }
-
-  if (limits.bookStorageBytes !== null && input.usedBytes + input.size > limits.bookStorageBytes) {
-    const left = Math.max(0, limits.bookStorageBytes - input.usedBytes);
-
-    return {
-      ok: false,
-      reason: "storage_full",
-      message: `Ruang bukumu tinggal ${formatBytes(left)} dari ${formatBytes(limits.bookStorageBytes)}. Hapus buku yang sudah selesai dulu.`,
     };
   }
 

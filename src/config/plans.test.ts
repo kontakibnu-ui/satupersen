@@ -58,17 +58,15 @@ describe("PLAN_LIMITS (PRD §8)", () => {
     expect(PLAN_LIMITS.free.studyMaterials).toBe(1);
     expect(PLAN_LIMITS.premium.studyMaterials).toBeNull();
     expect(PLAN_LIMITS.free.studyChecks).toEqual({ scope: "account", perDay: 1 });
-    expect(PLAN_LIMITS.premium.studyChecks).toEqual({ scope: "material", perDay: 10 });
+    expect(PLAN_LIMITS.premium.studyChecks).toEqual({ scope: "account", perDay: 3 });
   });
 
-  it("Ruang baca: free 1 buku per akun, premium total 2 GB, dan SQL memakai angka yang sama (READ-2)", () => {
-    expect(PLAN_LIMITS.free).toMatchObject({ books: 1, bookStorageBytes: null });
-    expect(PLAN_LIMITS.premium).toMatchObject({ books: null, bookStorageBytes: 2_147_483_648 });
+  it("Ruang baca: free 1 buku per akun, premium tanpa batas, dan SQL memakai angka yang sama (READ-2)", () => {
+    expect(PLAN_LIMITS.free.books).toBe(1);
+    expect(PLAN_LIMITS.premium.books).toBeNull();
 
-    const sql = migration("20261117000000_reading_room.sql");
-    expect(sql).toMatch(new RegExp(`in_flight >= ${PLAN_LIMITS.free.books}\\b`));
+    const sql = migration("20261219020000_books_on_device.sql");
     expect(sql).toMatch(new RegExp(`coalesce\\(created_count, 0\\) >= ${PLAN_LIMITS.free.books}\\b`));
-    expect(sql.match(new RegExp(`> ${PLAN_LIMITS.premium.bookStorageBytes}\\b`, "g"))).toHaveLength(2);
   });
 });
 
@@ -107,16 +105,16 @@ describe("PREMIUM_PACKAGES (PRD §8)", () => {
 
 describe("packageValue", () => {
   it("1 bulan tidak punya potongan", () => {
-    expect(packageValue({ months: 1, price: 29_000 })).toEqual({ perMonth: 29_000, savingsPercent: 0, savedRupiah: 0 });
+    expect(packageValue({ months: 1, price: 50_000 })).toEqual({ perMonth: 50_000, savingsPercent: 0, savedRupiah: 0 });
   });
 
   it("menghitung harga per bulan (dibulatkan ke bawah) dan hematnya terhadap harga bulanan", () => {
-    expect(packageValue({ months: 3, price: 74_000 })).toEqual({ perMonth: 24_666, savingsPercent: 15, savedRupiah: 13_000 });
-    expect(packageValue({ months: 12, price: 199_000 })).toEqual({ perMonth: 16_583, savingsPercent: 43, savedRupiah: 149_000 });
+    expect(packageValue({ months: 3, price: 114_000 })).toEqual({ perMonth: 38_000, savingsPercent: 24, savedRupiah: 36_000 });
+    expect(packageValue({ months: 12, price: 313_000 })).toEqual({ perMonth: 26_083, savingsPercent: 48, savedRupiah: 287_000 });
   });
 
   it("tidak pernah melaporkan hemat negatif", () => {
-    expect(packageValue({ months: 2, price: 99_000 }).savedRupiah).toBe(0);
+    expect(packageValue({ months: 2, price: 110_000 }).savedRupiah).toBe(0);
   });
 });
 

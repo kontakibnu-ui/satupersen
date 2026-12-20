@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { AFFILIATE } from "@/config/affiliate";
+import { isAffiliateCode } from "@/lib/affiliate/code";
 import { isReaderPath, readerContentSecurityPolicy, siteContentSecurityPolicy } from "@/lib/csp";
 
 /**
@@ -38,6 +40,28 @@ const PUBLIC_PATHS = [
   "/llms.txt",
   "/opengraph-image",
 ];
+
+/**
+ * Remembers the affiliate code of a link (PRD.md AFF-2) for a visitor who is
+ * not signed in, so the account they make in the next 30 days counts for the
+ * affiliate. Only the code is kept, only when its format is valid, and only in
+ * this site's own cookie: no click tracking and no third party.
+ */
+function rememberReferral(request: NextRequest, response: NextResponse, isProduction: boolean): NextResponse {
+  const code = request.nextUrl.searchParams.get("ref");
+
+  if (isAffiliateCode(code)) {
+    response.cookies.set(AFFILIATE.cookieName, code, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isProduction,
+      path: "/",
+      maxAge: AFFILIATE.cookieDays * 24 * 60 * 60,
+    });
+  }
+
+  return response;
+}
 
 function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith("/api/")) {
@@ -112,7 +136,7 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL("/login", origin);
     loginUrl.searchParams.set("next", pathname);
 
-    return NextResponse.redirect(loginUrl);
+    return rememberReferral(request, NextResponse.redirect(loginUrl), isProduction);
   }
 
   if (readerPolicy) {
@@ -124,7 +148,7 @@ export async function proxy(request: NextRequest) {
     response.headers.set("Content-Security-Policy", `${readerPolicy}, ${sitePolicy}`);
   }
 
-  return response;
+  return isLoggedIn ? response : rememberReferral(request, response, isProduction);
 }
 
 export const config = {
@@ -133,7 +157,9 @@ export const config = {
     // check; letting them through keeps the client bundle and HMR working.
     // ocr/ is the screenshot reader's engine and language data, copied from
     // node_modules (scripts/copy-ocr-assets.mjs); reader/ is foliate-js and
-    // PDF.js (scripts/copy-reader-assets.mjs). Neither holds user data.
-    "/((?!_next/static|_next/image|_next/hmr|_next/webpack-hmr|favicon.ico|ocr/|reader/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)",
+    // PDF.js (scripts/copy-reader-assets.mjs). Neither holds user data. sw.js is
+    // the notification service worker: the browser fetches it again on its own,
+    // also when nobody is signed in, and refuses it if the answer is a redirect.
+    "/((?!_next/static|_next/image|_next/hmr|_next/webpack-hmr|favicon.ico|sw.js$|ocr/|reader/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$).*)",
   ],
 };

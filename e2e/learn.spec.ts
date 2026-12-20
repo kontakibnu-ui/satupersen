@@ -18,6 +18,7 @@ import {
   seedStudyMaterial,
   seedStudyQuestion,
   seedStudyReview,
+  seedShelfBook,
   setPlan,
   signIn,
   type TestUser,
@@ -64,14 +65,20 @@ test.beforeAll(async () => {
 
   empty = await createTestUser("learn-empty", true);
 
-  // Premium with three materials: one due today, one waiting, one draft.
+  // Premium with four materials: two due today, one waiting, one draft; and two books, one opened before.
   lister = await createTestUser("learn-list", true);
   await setPlan(lister, "premium");
+  ids.listSecond = await seedStudyMaterial(lister, { title: "Ekosistem", source: "Produsen, konsumen, dan pengurai.", active: true });
+  await seedStudyQuestion(lister, ids.listSecond, { position: 2, prompt: "Apa peran pengurai?", answer: "Mengurai sisa makhluk hidup.", step: 2, dueDate: today });
+  await seedStudyQuestion(lister, ids.listSecond, { position: 1, prompt: "Sebutkan contoh produsen.", answer: "Tumbuhan hijau.", step: 1, dueDate: daysBefore(today, 1) });
   const dueMaterial = await seedStudyMaterial(lister, { title: "Fotosintesis", source: SOURCE, active: true, feedback: FEEDBACK });
   await seedStudyQuestion(lister, dueMaterial, { position: 1, prompt: "Apa hasil fotosintesis?", answer: "Glukosa dan oksigen.", dueDate: today });
   const waitingMaterial = await seedStudyMaterial(lister, { title: "Hukum Newton", source: "Benda diam tetap diam.", active: true });
   await seedStudyQuestion(lister, waitingMaterial, { position: 1, prompt: "Apa hukum pertama?", answer: "Benda diam tetap diam.", dueDate: tomorrow });
   await seedStudyMaterial(lister, { title: "Sel hewan", source: "Sel hewan tidak punya dinding sel." });
+  ids.listDue = dueMaterial;
+  ids.listBook = await seedShelfBook(lister, { title: "Make It Stick", format: "epub", sizeBytes: 2_400_000, progress: 0.34, openedAt: new Date().toISOString() });
+  await seedShelfBook(lister, { title: "Atomic Habits", format: "pdf", sizeBytes: 8_100_000 });
 
   // Free, with its one material still a draft and today's one check already used.
   drafter = await createTestUser("learn-draft", true);
@@ -196,12 +203,15 @@ test("Belajar daftar: review hari ini di atas, status tiap materi, dan titik pen
   await open(page, scenarioNamed("learn-daftar"));
 
   const due = page.getByRole("region", { name: "Review hari ini" });
-  await expect(due.getByRole("link", { name: /Fotosintesis/ })).toContainText("1 pertanyaan menunggu hari ini");
-  await expect(due.getByRole("link", { name: /Hukum Newton/ })).toHaveCount(0);
+  await expect(due.getByRole("radio", { name: "Fotosintesis" })).toBeChecked();
+  await expect(due.getByRole("radio", { name: "Hukum Newton" })).toHaveCount(0);
+  await expect(due.getByRole("link", { name: /Review Fotosintesis/ })).toHaveAttribute("href", `/learn/${ids.listDue}#review`);
 
   const all = page.getByRole("region", { name: "Materimu" });
   await expect(all.getByRole("link", { name: /Hukum Newton/ })).toContainText("Review berikutnya besok");
+  await expect(all.getByRole("link", { name: /Hukum Newton/ })).toContainText("langkah 3 dari 3: Review");
   await expect(all.getByRole("link", { name: /Sel hewan/ })).toContainText("Belum diperiksa");
+  await expect(all.getByRole("link", { name: /Sel hewan/ })).toContainText("langkah 2 dari 3: Jelaskan");
 
   // Premium may add more, so it is a quiet link, not the plan note.
   await expect(page.getByRole("main").getByRole("link", { name: "Tambah materi" })).toBeVisible();
@@ -209,6 +219,44 @@ test("Belajar daftar: review hari ini di atas, status tiap materi, dan titik pen
   const learnLink = page.locator("[data-app-nav]").getByRole("link", { name: /Belajar/ });
   await expect(learnLink).toHaveAttribute("aria-current", "page");
   await expect(learnLink).toContainText("ada review hari ini");
+});
+
+test("Belajar deret catatan: tiap catatan dari jadwal, tombol mengikuti pilihan, dan Lanjut baca (LEARN-1, LEARN-3, READ-1, DESIGN §20)", async ({ page }) => {
+  test.skip(!stackUp, "Supabase lokal belum jalan (npx supabase start)");
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, scenarioNamed("learn-daftar"));
+
+  const due = page.getByRole("region", { name: "Review hari ini" });
+  await expect(due.getByRole("heading", { name: "Review hari ini" })).toBeVisible();
+  await expect(due).toContainText("3 pertanyaan");
+
+  // Newest material first; each note says how many, the gap it is on, and the first card of the session.
+  const note = (title: string) => due.locator("label").filter({ has: page.getByRole("radio", { name: title }) });
+  await expect(due.getByRole("radio", { name: "Fotosintesis" })).toBeChecked();
+  await expect(note("Fotosintesis")).toContainText("1 pertanyaan");
+  await expect(note("Fotosintesis")).toContainText("Jarak sekarang 1 hari");
+  await expect(note("Fotosintesis")).toContainText("Apa hasil fotosintesis?");
+
+  await expect(note("Ekosistem")).toContainText("Jarak sekarang 3 hari");
+  await expect(note("Ekosistem")).toContainText("Sebutkan contoh produsen.");
+  await note("Ekosistem").click();
+  await expect(due.getByRole("radio", { name: "Ekosistem" })).toBeChecked();
+  const button = due.getByRole("link", { name: /Review Ekosistem/ });
+  await expect(note("Ekosistem")).toContainText("2 pertanyaan");
+  await expect(button).toHaveAttribute("href", `/learn/${ids.listSecond}#review`);
+  await expect(due).toContainText("Besok ada 1 lagi dari Hukum Newton.");
+
+  // Nothing of the questions beyond the first prompt reaches the page.
+  await expect(page.getByText("Mengurai sisa makhluk hidup.")).toHaveCount(0);
+
+  const shelf = page.getByRole("region", { name: "Ruang baca" });
+  const resume = shelf.getByRole("link", { name: /Lanjut baca/ });
+  await expect(resume).toHaveAttribute("href", `/read/${ids.listBook}`);
+  await expect(resume).toContainText("Make It Stick");
+  await expect(resume).toContainText("EPUB · 34%");
+  await expect(shelf.getByRole("link", { name: /Make It Stick/ })).toHaveCount(1);
+  await expect(shelf.getByRole("link", { name: /Atomic Habits/ })).toBeVisible();
 });
 
 test("Belajar free: satu materi dibuat lewat form, lalu slotnya habis walau materinya dihapus (LEARN-1, LEARN-5, LEARN-8)", async ({ page }) => {

@@ -11,8 +11,10 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  * Several tables are server only, so the read uses the service role; every query
  * filters by the user id taken from the session, never from the request, so one
  * user can only ever download their own data. Derived data is left out on
- * purpose (the search index of Phase 7 will not be here), and so are values the
+ * purpose (the word index and the vectors of Tanya diary-mu, ASK-14), and so are values the
  * user has no use for: the payment provider's reference and the link codes.
+ * Notification devices come without their address and keys (NOTIF-8), and
+ * affiliate commissions without who paid them (AFF-8).
  */
 
 const TABLES = [
@@ -87,6 +89,13 @@ const TABLES = [
     order: "created_at",
   },
   { key: "goal_days", table: "goal_days", columns: "goal_id, date, evidence, suggestions", order: "date" },
+  // Rencana hari ini (PLAN-7). The step id matches goal_steps above.
+  {
+    key: "daily_plans",
+    table: "daily_plans",
+    columns: "date, title, done_at, goal_step_id, source, created_at",
+    order: "created_at",
+  },
   // Hutang & piutang (EXP-11). Ids are kept so payments can be matched to their
   // debt; the cash book rows they wrote are already under expenses.
   {
@@ -96,7 +105,42 @@ const TABLES = [
     order: "created_at",
   },
   { key: "debt_payments", table: "debt_payments", columns: "debt_id, date, amount, created_at", order: "created_at" },
+  // Notifikasi (NOTIF-8): the switches, and when each device was turned on.
+  {
+    key: "push_settings",
+    table: "push_settings",
+    columns: "results, plan_morning, write_evening, plan_morning_sent_on, write_evening_sent_on, updated_at",
+    order: "updated_at",
+  },
+  { key: "push_devices", table: "push_subscriptions", columns: "created_at, last_sent_at", order: "created_at" },
+  // Afiliasi (AFF-8): the code; its commissions follow below.
+  { key: "affiliate", table: "affiliates", columns: "code, status, created_at", order: "created_at" },
 ] as const;
+
+/** The commissions of the user's own code, without who paid and without the provider's reference (AFF-8). */
+async function affiliateCommissions(admin: ReturnType<typeof createSupabaseAdminClient>, userId: string) {
+  const { data: affiliate, error } = await admin.from("affiliates").select("id").eq("user_id", userId).maybeSingle();
+
+  if (error) {
+    throw new Error("Data afiliasi tidak bisa dibaca");
+  }
+
+  if (!affiliate) {
+    return [];
+  }
+
+  return fetchAllRows<Record<string, unknown>>(
+    (from, to) =>
+      admin
+        .from("affiliate_commissions")
+        .select("plan_months, base_amount, amount, status, requested_at, paid_at, created_at")
+        .eq("affiliate_id", affiliate.id)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to) as never,
+    "Komisi tidak bisa dibaca",
+  );
+}
 
 export async function GET() {
   const context = await getActionContext();
@@ -109,7 +153,7 @@ export async function GET() {
   const { userId } = context;
 
   try {
-    const [profile, whatsapp, subscriptions, ...tables] = await Promise.all([
+    const [profile, whatsapp, subscriptions, commissions, ...tables] = await Promise.all([
       admin
         .from("profiles")
         .select("name, timezone, plan, premium_until, consented_at, created_at")
@@ -145,6 +189,7 @@ export async function GET() {
 
           return data ?? [];
         }),
+      affiliateCommissions(admin, userId),
       ...TABLES.map(({ table, columns, order }) =>
         fetchAllRows<Record<string, unknown>>(
           (from, to) =>
@@ -167,6 +212,7 @@ export async function GET() {
       whatsapp,
       subscriptions,
       ...Object.fromEntries(TABLES.map((entry, index) => [entry.key, tables[index]])),
+      affiliate_commissions: commissions,
     };
 
     return new NextResponse(JSON.stringify(body, null, 2), {

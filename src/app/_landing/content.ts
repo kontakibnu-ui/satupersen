@@ -1,4 +1,5 @@
-import { MONTHLY_TOKEN_SOFT_CAP, PREMIUM_PACKAGES, packageValue } from "@/config/plans";
+import { WHATSAPP_VISIBLE } from "@/config/features";
+import { PLAN_LIMITS, PREMIUM_PACKAGES, packageValue } from "@/config/plans";
 import { formatRupiah } from "@/lib/format";
 
 /**
@@ -7,13 +8,16 @@ import { formatRupiah } from "@/lib/format";
  * from src/config/plans.ts, never written by hand.
  */
 
-const formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);
+const PREMIUM = PLAN_LIMITS.premium;
 
 export const PACKAGES = PREMIUM_PACKAGES.map((pkg) => ({ ...pkg, ...packageValue(pkg) }));
 export const CHEAPEST_MONTH = Math.min(...PACKAGES.map((pkg) => pkg.perMonth));
 
 export const STEPS = [
-  { title: "Tulis harimu", detail: "Satu kalimat juga cukup. Di web atau lewat WhatsApp." },
+  {
+    title: "Tulis harimu",
+    detail: WHATSAPP_VISIBLE ? "Satu kalimat juga cukup. Di web atau lewat WhatsApp." : "Satu kalimat juga cukup.",
+  },
   { title: "AI menganalisa", detail: "Yang sudah bagus, ruang untuk tumbuh, dan satu saran untuk besok." },
   { title: "Lihat perubahanmu", detail: "Dibanding kemarin, minggu lalu, dan sejak mulai." },
 ] as const;
@@ -44,15 +48,19 @@ export const FEATURES = [
 export const PRIVACY_POINTS: string[] = [
   "Tulisanmu milikmu. Kamu bisa mengunduh semuanya atau menghapus akunmu kapan saja, tanpa syarat.",
   "Untuk membuat analisa, tulisanmu dikirim ke penyedia model AI. Kami hanya memakai penyedia yang, menurut pernyataan mereka, tidak mengumpulkan datamu.",
-  "Lewat WhatsApp, pesanmu melewati server Meta. Jangan kirim data yang sangat sensitif seperti password atau nomor kartu.",
+  ...(WHATSAPP_VISIBLE
+    ? [
+        "Lewat WhatsApp, pesanmu melewati server Meta. Jangan kirim data yang sangat sensitif seperti password atau nomor kartu.",
+      ]
+    : []),
 ];
 
 export const FAQ: { anchor?: string; question: string; answer: string }[] = [
   {
     // The first question of the wireframe; the pricing used to link here.
     anchor: "faq-kuota",
-    question: "Apa itu kuota AI bulanan?",
-    answer: `Setiap analisa dan balasan AI memakai token. Paket gratis mendapat ${formatTokens(MONTHLY_TOKEN_SOFT_CAP.free)} token per bulan, premium ${formatTokens(MONTHLY_TOKEN_SOFT_CAP.premium)}. Kalau habis, analisa pertama tiap hari tetap jalan; analisa ulang dan balasan chat berhenti sampai tanggal 1.`,
+    question: "Apakah pemakaian AI dibatasi?",
+    answer: `Ya, tiap fitur punya jatah yang jelas. Premium: analisa ulang ${PREMIUM.reanalysesPerDay} kali, Tanya diary-mu ${PREMIUM.askPerDay} kali, dan periksa Belajar ${PREMIUM.studyChecks.perDay} kali sehari; e-statement ${PREMIUM.statementsPerMonth} berkas dan analisa uang ${PREMIUM.moneyAnalysesPerMonth} kali sebulan. Paket gratis juga punya kuota AI bulanan; kalau habis, analisa pertama tiap hari tetap jalan sampai terisi lagi tanggal 1.`,
   },
   {
     question: "Bagaimana skornya dihitung?",

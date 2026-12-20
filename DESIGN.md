@@ -45,12 +45,14 @@ Aturan paling penting di file ini. Penekanan itu terbatas; kalau semua ditonjolk
 | Uang | Sisa uang bulan ini (total pengeluaran sampai ada pemasukan) | Tambah pengeluaran | Tambah pemasukan (tombol sekunder), "Isi dari screenshot bank" (tautan), perbandingan dan grafik masuk lawan keluar, daftar transaksi, kategori, sisa budget |
 | Progres (tab Grafik) | Angka rata-rata periode dan garis grafik | Tidak ada | Tab bagian, batang dimensi, "sejak mulai" |
 | Progres (tab Riwayat, Laporan) | Kalender dan lembaran baca; laporan terbaru | Tidak ada | Tab bagian |
-| Belajar | "Review hari ini" bila ada; selain itu daftar materi | "Tambah materi" hanya saat belum ada materi; selain itu tautan | Status tiap materi, batas paket, lembaran Ruang baca dan tautan "Unggah buku" |
+| Belajar | Deret catatan "Review hari ini" bila ada (§20); selain itu daftar materi | "Review {judul}" untuk catatan terpilih; "Tambah materi" hanya saat belum ada materi; selain itu tautan | Titik langkah tiap materi, batas paket, Ruang baca dengan kartu "Lanjut baca" dan tautan "Unggah buku" |
 | Materi, menjelaskan | Lembaran "Jelaskan dengan kata sendiri" | Periksa penjelasan | Bahan (tertutup), sisa pemeriksaan AI, ubah bahan, hapus |
 | Materi, review | Daftar pertanyaan jatuh tempo | Lihat jawaban, lalu Simpan review (bergantian, satu per saat) | Umpan balik penjelasan, bahan, hapus |
 | Materi, menunggu review | Umpan balik penjelasan | Tidak ada ("Jelaskan ulang" berupa tombol sekunder) | Daftar pertanyaan dan tanggal review, bahan, hapus |
 | Pembaca (Ruang baca) | Halaman buku | "Jadikan materi", hanya saat ada teks yang diblok | Bar atas, panel Aa, posisi baca, hapus buku |
 | Akun (menu) | Tidak ada (kartu profil di atas sebagai jangkar, bukan fokus) | Tidak ada | Semuanya; grup menu dalam kartu polos; "Keluar" tombol sekunder penuh berikon; "Hapus akun" berupa tautan kecil paling bawah |
+| Notifikasi | Garis hari (§22); sebelum nyala: kartu "Biar nggak kelewat" | "Nyalakan notifikasi", hanya sebelum nyala | Sakelar, "Matikan di perangkat ini" berupa tautan |
+| Afiliasi | Catatan tempel berisi tautan (§23) | "Salin tautan"; "Jadi afiliator" sebelum ikut | Komisi, "Ajukan pencairan" tombol sekunder, komisi terbaru |
 | Profil | Form nama dan zona waktu | Tidak ada ("Simpan" tombol sekunder) | Email dan cara masuk |
 | Mode krisis | Teks respons | Tombol telepon layanan | "Lanjut menulis" sebagai tautan |
 | Landing | Judul hero | Mulai gratis (boleh diulang sekali di akhir halaman) | Semua bagian lain |
@@ -133,7 +135,7 @@ Item aktif: teks `text` tebal **dan** `aria-current`, plus garis emas pendek (di
 - Tidak boleh ada scroll horizontal di lebar 360 px.
 - Orientasi landscape memakai layout HP yang sama dan tetap harus bisa dipakai.
 
-**PWA:** manifest (nama "Satu Persen", ikon 192 dan 512 px plus maskable, `display: standalone`, `theme_color` warna kertas siang) agar bisa dipasang di layar utama HP. Meta `theme-color` halaman mengikuti mode yang sedang aktif. Tanpa mode offline di MVP.
+**PWA:** manifest (nama "Satu Persen", ikon "Catatan 1%" (§6) 192 dan 512 px plus maskable, `display: standalone`, `theme_color` warna kertas siang) agar bisa dipasang di layar utama HP. Meta `theme-color` halaman mengikuti mode yang sedang aktif. Tanpa mode offline di MVP.
 
 ## 6. Komponen
 
@@ -147,6 +149,7 @@ Item aktif: teks `text` tebal **dan** `aria-current`, plus garis emas pendek (di
 - **Hasil analisa.** Satu lembaran, bukan tumpukan kartu: label "Analisa hari ini" dengan ikon Stamp; angka selisih dibanding hari berskor terakhir dalam Plus Jakarta Sans 44/700 `primary` ("+24%") berdampingan dengan kalimatnya ("Kamu 24% lebih baik dibanding kemarin"); **strip minggu** tujuh batang (enam hari sebelumnya `rule`, hari ini `primary`, hari tanpa analisa berupa garis tipis), tinggi mengikuti skor tetapi tanpa angka; alasan skor 16 px (SCORE-3); teks analisa, "Yang sudah bagus", dan "Ruang untuk tumbuh" ditulis di garis buku (Lora 18, `primary`, judul daftar Plus Jakarta Sans 14/700); "Untuk besok" di kotak `primary-soft` radius 16. Analisa pertama: ikon tunas dan kalimat "Ini analisa pertamamu…". Skor 0 sampai 100 tidak pernah tampil (keputusan user 2026-11-01). Stempel cincin tidak lagi dipakai di Hari Ini; landing masih memakainya sebagai contoh.
 - **Tulisan yang dilipat.** Setelah dianalisa: judul "Tulisanmu" 16/700 dan tautan "Ubah tulisan" di kanan, lalu empat baris tulisan dalam Lora `primary`, tanpa lembaran.
 - **Logo.** Wordmark saja, tanpa lingkaran "1%" (keputusan user 2026-11-10): "Satu Persen." dengan titik penutup, dalam **Newsreader** (token `font-wordmark`, satu-satunya pemakaian font ini) 22/500 di header, tracking -0,02em, warna `text`, titik ikut warna teks. Versi besar di atas footer landing memakai wordmark yang sama, 400, tanpa stempel. Tanpa ikon, gradasi, atau warna tambahan.
+- **Ikon aplikasi (keputusan user 2026-12-19): Catatan 1%.** Catatan tempel putih miring -5° dengan selotip `#A9BDE6` dan "1%" Lora miring 700 `#22355E`, di atas ubin `#22355E`. Dipakai hanya di tempat nama tidak muat: layar utama HP, tab browser, notifikasi, dan foto profil WhatsApp. **Header, footer, dan halaman lain tetap wordmark saja**, jadi ikon ini tidak dipasang di samping nama. Di ikon, "1%" tanpa garis coretan supaya terbaca sampai 16 px; garis coretan hanya di versi besar (`simbol.svg`). Kemiringan -5° pengecualian dari ±1° di §14.7, khusus ikon. Sumber vektor: `design/logo/d2-catatan-persen/`; PNG di `public/icons/` dibuat dari sana (`ikon.svg` untuk 192 dan 512, sudut lurus untuk Apple 180, `ikon-maskable.svg` untuk maskable).
 
 - **Lembaran (kartu).** `surface`, radius 20, garis rambut `border`, **tanpa bayangan**, padding 20 (24 dari 768 px). Kepala lembaran: ikon garis 18 px berwarna tinta plus judul 20 px Fraunces 500, item opsional di kanan.
 - **Tombol.** Semua berbentuk pill dan minimal 48 px, **tanpa bayangan**. Primary: latar `primary`, teks `primary-foreground`. Sekunder: transparan dengan tepi `control`. Soft: `primary-soft` dengan teks `primary`, untuk aksi kedua yang tenang. Tautan: teks, garis bawah saat hover dan fokus. Ikon di dalam tombol boleh bila membantu (Plus, Stamp, Phone). Tanpa panah "→" di ujung teks tombol.
@@ -191,7 +194,7 @@ Item aktif: teks `text` tebal **dan** `aria-current`, plus garis emas pendek (di
 - **Bahan tertutup.** `<details>` di lembaran sendiri berlabel "Lihat bahan", tertutup secara bawaan, isi Lora 16 dengan baris maksimal 65 karakter. Saat materi masih draf, ada tautan "Ubah bahan".
 - **Umpan balik AI.** Satu lembaran. Label 14 `text-muted` "Diperiksa AI dari bahanmu" (tanpa ikon sparkles atau stempel), kalimat ringkas 16, lalu daftar "Sudah tepat", "Yang terlewat", "Perlu dicek lagi", dan "Tidak ada di bahanmu" (judul 14/700, titik `primary`, item 16), hanya yang berisi. Tanpa merah dan tanpa tanda silang: "Perlu dicek lagi" memakai titik yang sama.
 - **Sesi review.** Satu lembaran "Review hari ini" berisi pertanyaan bernomor (16/600; pertanyaan elaborasi diberi keterangan 14 `text-muted` "Hubungkan dengan pemahamanmu"). Tiap pertanyaan punya textarea Lora bergaris berlabel "Jawabanmu" (minimal 3 baris). Setelah "Lihat jawaban": jawaban user jadi teks biasa, di bawahnya kotak `primary-soft` radius 16 "Menurut bahan", lalu radio "Seberapa ingat?" berbentuk kontrol segmen tiga pilihan Lupa, Ragu, Ingat (target 44 px, terpilih pill `surface` dengan teks `primary` dan tebal). Setelah tersimpan: tiap pertanyaan menulis tanggal review berikutnya ("Muncul lagi Kamis, 19 November" atau "Selesai"), lalu umpan balik AI per jawaban di bawah label "Diperiksa AI dari bahanmu".
-- **Lembaran Ruang baca (2026-11-17, PRD READ).** Di bawah "Materimu", atau di bawah keadaan kosong Belajar. Judul "Ruang baca" dengan ikon `Library`. Tiap buku satu baris 56 px dipisah garis rambut: judul 16/600 satu baris, lalu "EPUB · 2,4 MB · 34%" 14 `text-muted` (persen hanya setelah pernah dibuka), chevron di kanan; seluruh baris tautan biasa ke `/read/[id]`. Di bawah daftar tautan "Unggah buku" (bukan primary) yang membuka pemilih file. Saat mengunggah, baris status 14 di tempat tautan: "Mengunggah Judul… 45%" dengan angka sungguhan, lalu "Memeriksa file…"; gagal: kalimat penyebab dan langkahnya, tanpa merah. Kosong: satu kalimat 14 `text-muted` "Unggah PDF, EPUB, DOCX, atau TXT untuk dibaca di sini, lalu jadikan bagian pentingnya materi." Batas free di tempat tautan: "Paket gratis memuat 1 buku. Buku lebih banyak ada di Premium." dengan tautan "Lihat paket"; premium yang hampir penuh: "Tersisa 120 MB dari 2 GB".
+- **Lembaran Ruang baca (2026-11-17, PRD READ).** Di bawah "Materimu", atau di bawah keadaan kosong Belajar. Judul "Ruang baca" dengan ikon `Library`. Tiap buku satu baris 56 px dipisah garis rambut: judul 16/600 satu baris, lalu "EPUB · 2,4 MB · 34%" 14 `text-muted` (persen hanya setelah pernah dibuka), chevron di kanan; seluruh baris tautan biasa ke `/read/[id]`. Di bawah daftar tautan "Tambah buku" (bukan primary) yang membuka pemilih file. File disimpan di perangkat saja (2026-12-19): saat menyimpan, baris status 14 di tempat tautan "Menyimpan Judul…"; gagal: kalimat penyebab dan langkahnya, tanpa merah. Selama ada buku, satu baris 14 `text-muted`: "Buku disimpan di perangkat ini saja. Simpan juga file aslinya." Kosong: satu kalimat 14 `text-muted` "Tambahkan PDF, EPUB, DOCX, atau TXT untuk dibaca di sini, lalu jadikan bagian pentingnya materi." Batas free di tempat tautan: "Paket gratis memuat 1 buku. Buku lebih banyak ada di Premium." dengan tautan "Lihat paket". Buku yang filenya tidak ada di perangkat: pembaca menampilkan judul "Buku ini tidak ada di perangkat ini", satu kalimat berisi judul, format, dan ukuran, satu tombol primary "Pilih file", dan tautan "Kembali ke Belajar".
 - **Pembaca.** Halaman setinggi layar (`h-dvh`) tanpa header dan navigasi aplikasi. **Bar atas** berlatar `surface` dengan garis rambut di bawah: tombol kembali ke Belajar, judul buku 14/600 satu baris dengan "EPUB · 2,4 MB" 12 `text-muted` di bawahnya, tombol layar penuh (ikon `Maximize`/`Minimize`), dan tombol "Aa"; semuanya 44 px. **Panel Aa** di bawah bar atas, latar `surface-muted`: baris "Cara baca" dengan kontrol segmen Gulir | Geser (terpilih berlatar `primary`; untuk PDF hanya Geser, dengan kalimat "PDF dibaca per halaman."), baris "Ukuran huruf" dengan tombol A− dan A+ (44 px, tepi `control`) dan angkanya, satu kalimat 12 `text-muted` "Pilihanmu diingat di perangkat ini.", dan paling bawah tautan kecil `danger` "Hapus buku" dengan konfirmasi di tempat seperti hapus materi. **Area buku** memenuhi sisa layar, tanpa tombol panah. **Bar bawah** berlatar `surface` dengan garis rambut di atas: posisi 12 `text-muted` ("Hlm 23 dari 212" atau "34%"); saat ada teks yang diblok, baris berganti "1.234 karakter terpilih" dan tombol primary "Jadikan materi" (di atas 5.000: "Terlalu panjang, maksimal 5.000 karakter" tanpa tombol). Tanpa blok teks, tidak ada tombol nonaktif.
 - **Layar penuh.** Bar atas dan bawah bergeser keluar layar (250 ms, tanpa gerak bila `prefers-reduced-motion`); posisi baca 12 `text-muted` di pojok kanan bawah. Ketuk tengah memunculkan kedua bar selama 4 detik (tetap tampil selama panel Aa terbuka). Teks yang diblok memunculkan bar bawah saja.
 - **Isi buku.** Mode siang: warna, huruf, dan tata letak dari file. Mode malam: teks `text` dan latar `background` mode malam disuntikkan ke buku (tautan `primary`); huruf dan tata letak tetap. DOCX dan TXT memakai Lora 18 bila tersedia, dengan cadangan serif perangkat. Halaman berpindah dengan animasi geser bawaan foliate-js, dimatikan bila `prefers-reduced-motion`.
@@ -343,7 +346,7 @@ Lewat budget ditulis sebagai teks ("Lewat Rp 50.000 dari budget"), batang penuh 
 | | Catatan Kecil tentang Ingatan> | |  16/600
 | | EPUB · 2,4 MB · 34%            | |  14, text-muted
 | +--------------------------------+ |
-| Unggah buku                        |  tautan, membuka pemilih file
+| Tambah buku                        |  tautan, membuka pemilih file
 +------------------------------------+
 ```
 
@@ -487,10 +490,10 @@ Tetap dari versi 4: palet satu tinta (§3), Plus Jakarta Sans untuk antarmuka, L
 
 | Wadah | Dipakai untuk | Tidak dipakai untuk |
 | --- | --- | --- |
-| Lembaran binder | Tulisan Hari Ini (termasuk mode fokus), hasil analisa, "Centang hari ini" di Kebiasaan, buku kas dan daftar catatan Uang, "Review hari ini" di Belajar, menjelaskan dan review materi, tulisan lampau di Riwayat, laporan terbaru | Grafik, Akun, Paket, WhatsApp, isi buku, sheet bawah, mode krisis |
+| Lembaran binder | Tulisan Hari Ini (termasuk mode fokus), hasil analisa, "Centang hari ini" di Kebiasaan, buku kas dan daftar catatan Uang, "Review hari ini" di Belajar, menjelaskan dan review materi, tulisan lampau di Riwayat, laporan terbaru | Daftar "Review hari ini" di layar Belajar (pindah ke deret catatan, §20), Grafik, Akun, Paket, WhatsApp, isi buku, sheet bawah, mode krisis |
 | Kartu polos (`surface`, garis rambut, radius 14, tanpa lubang dan garis buku) | Grup status atau alat yang bukan catatan: kalender Riwayat, Perkembangan uang, kuota AI, nomor WhatsApp, bahan tertutup, paket Gratis di landing, kartu profil dan grup menu Akun | Tulisan user |
 | Langsung di halaman, dengan kepala bagian (§14.3) | Mood dan energi, kebiasaan di Hari Ini, Materimu, Ruang baca, Kelola kebiasaan, form Profil, isi Premium, laporan sebelumnya, grafik | |
-| Catatan tempel | Pemantik, "Untuk besok", "Menurut bahan", "Fokus minggu ini" atau "Fokus bulan ini", pilihan paket premium | Tombol, peringatan, error |
+| Catatan tempel | Pemantik, "Untuk besok", "Menurut bahan", "Fokus minggu ini" atau "Fokus bulan ini", pilihan paket premium, "Rencana hari ini" (§19), materi yang menunggu di "Review hari ini" (§20) | Tombol, peringatan, error (satu-satunya pengecualian: daftar centang "Rencana hari ini", §19.1) |
 | Cap tinta | Selisih di hasil analisa Hari Ini dan contohnya di landing | Angka lain |
 
 ### 14.3 Komponen
@@ -591,7 +594,7 @@ Dua belas usulan dari kanvas optimasi. Tetap dalam token §3, huruf §4, dan kom
 
 ### 15.1 Laptop dua kolom (usulan 1)
 
-Dari 1024 px, Hari Ini dan Uang memakai bingkai 1040 px dengan dua kolom: kiri selebar sisa ruang (lembaran binder, tetap fokus), kanan 300 px untuk isian pendek dan satu tombol primary. Di bawah 1024 px tetap satu kolom dengan urutan yang sama seperti sekarang.
+Dari 1024 px, Hari Ini, Uang, dan Belajar (§20) memakai bingkai 1040 px dengan dua kolom: kiri selebar sisa ruang (lembaran binder, tetap fokus), kanan 300 px untuk isian pendek dan satu tombol primary. Di bawah 1024 px tetap satu kolom dengan urutan yang sama seperti sekarang.
 - **Hari Ini, kanan:** mood, energi, kebiasaan, lalu tombol "Analisa hari ini". Setelah dianalisa, kolom kanan tetap berisi mood, energi, dan kebiasaan.
 - **Uang, kanan:** tombol "Catat uang" (§15.3) lalu kartu Perkembangan. Kiri: buku kas dan catatan bulan ini.
 - Tanpa baris petunjuk pintasan keyboard.
@@ -750,3 +753,172 @@ Lebar 640 px seperti Analisa uang, item menu Uang tetap aktif. Berurutan:
 ### 18.5 Memuat dan gagal
 
 Bentuk memuat meniru susunan layar (§15.5): kepala dengan tautan kembali, lembaran ringkasan, tombol, dan baris. Gagal memuat memakai pola §15.5. Kesalahan simpan ditulis di baris status sheet.
+
+## 19. Rencana hari ini (disetujui user 2026-12-11)
+
+Untuk PRD PLAN. Dari empat arah di kanvas https://claude.ai/artifact/Q1SXJa4HpUqdzZq21btqAU, user memilih **arah D, catatan tempel** ("oke D"). Syaratnya dari user: catatan "Rencana hari ini" tetap di atas, di bawah sapaan; tawaran dari kemarin ada di bawah catatan. A (bagian di atas lembaran), B (di kepala lembaran), dan C (di samping kebiasaan) tidak dipakai.
+
+### 19.1 Catatan tempel berisi daftar centang (pengecualian §14.2)
+
+Catatan tempel biasanya bukan tempat tombol. Untuk Rencana hari ini ada satu pengecualian, disetujui user: daftar centang dan "Tambah rencana" boleh berada di dalam catatan. Tombol lain (misalnya "Tambahkan" pada tawaran) tetap di luar catatan. Pengecualian ini tidak berlaku untuk catatan tempel lain.
+
+### 19.2 Letak di Hari Ini
+
+Urutan HP: sapaan, **catatan Rencana hari ini**, baris tawaran (bila ada), lembaran tulisan, Perasaanmu, Kebiasaan, tombol "Analisa hari ini". Laptop: kolom kiri sama (catatan, tawaran, lembaran); kolom kanan Perasaanmu, Kebiasaan, tombol.
+
+### 19.3 Catatan
+
+- Wadah `primary-soft`, radius 3, putar -1° di HP dan -0,5° di laptop (catatan lebar), selotip `rule` 48×15 di tengah atas (sama dengan catatan tempel §14.3). Seluruh catatan ikut miring.
+- Kepala: "Rencana hari ini" 14/700 `primary` (judul `h2`), di kanan "1 dari 2 selesai" 14 `text-muted`. Kalimat ini dibuat kode, bukan AI.
+- Baris: kotak centang 24 px radius 6 (tanda centang coretan tinta saat selesai) + judul Lora miring 18, satu baris tautan tujuan di bawahnya (ikon target 14 + "Lulus tepat waktu · Bab 3 selesai", 14 `text-muted`), tombol "Atur" (tiga titik) 44×44 di kanan. Seluruh baris bisa diketuk (tinggi minimal 56 px, `aria-pressed`), garis bawah `rule-strong`. Judul yang panjang boleh dua baris.
+- "Tambah rencana": ikon Plus + teks 16/600 `primary`, tinggi minimal 48 px; membuka satu field "Tulis rencana" (maks 120 karakter) dengan tombol primary "Simpan" di dalam catatan. Setelah 3 rencana, baris ini hilang (tanpa kalimat larangan).
+- **Kosong:** "Belum ada rencana untuk hari ini." Lora miring 18 `text-muted`, lalu "Tambah rencana".
+- Mode gelap memakai token `primary-soft` dan `rule` gelap yang sudah ada; tidak ada warna baru.
+
+### 19.4 Tawaran dari kemarin
+
+Di bawah catatan, di luar catatan, tanpa judul kelompok, margin atas 14 px. Tiap tawaran satu baris minimal 60 px bergaris `rule`: label 14 `text-muted` di atas ("Belum sempat kemarin" untuk rencana yang belum selesai, "Saran dari analisa kemarin" untuk saran "Untuk besok"), judul 16 di bawahnya (saran memakai Lora miring `primary`), dan di kanan tombol soft pil 44 px "+ Tambahkan" (`aria-label` "Tambahkan ke rencana hari ini: {judul}"). Setelah diketuk, baris pindah ke catatan. Semua tawaran hilang bila catatan sudah berisi 3. Kata "Dari kemarin" dan "Ambil" tidak dipakai (ditolak user: tidak jelas dan terasa buatan AI).
+
+### 19.5 Atur dan hasil analisa
+
+- **Atur (tiga titik)** membuka sheet bawah "Ubah rencana": field "Rencana", kelompok radio "Bagian dari tujuan" dengan judul tujuan + persen dan langkahnya (radio 20 px di dalam label 52 px), pilihan "Tidak terkait", tombol primary "Simpan", tautan `danger` "Hapus rencana", tautan "Tutup".
+- **Hasil analisa.** Satu baris "Rencana hari ini · 2 dari 3 selesai" di lembaran hasil, sebelum catatan "Untuk besok". Kalimatnya dibuat kode; AI hanya menulis kalimat naratif yang boleh menyebut rencana.
+
+### 19.6 Memuat dan gagal
+
+Memuat: catatan kosong dengan dua baris skeleton (§15.5). Gagal memuat atau menyimpan: baris status di dalam catatan "Rencana belum tersimpan. Coba lagi." dengan tautan "Coba lagi"; centang dikembalikan ke keadaan sebelumnya.
+
+## 20. Belajar: deret catatan (disetujui user 2026-12-16)
+
+Untuk PRD LEARN dan READ, tanpa fitur baru. Dari tiga arah di kanvas https://claude.ai/artifact/1RpazYP1BWgkbEcSPRrgcW, user memilih **arah C, deret catatan** ("C bagus kerjakan aja"). A (kartu pertama di lembaran) dan B (tangga ingatan) tidak dipakai.
+
+### 20.1 Review hari ini
+
+- Kepala bagian "Review hari ini" dengan total di kanan ("5 pertanyaan"). Tidak lagi di lembaran binder.
+- Satu catatan tempel per materi yang punya pertanyaan jatuh tempo, urut seperti Materimu. Catatan adalah pilihan (radio sungguhan di dalam label), sama dengan pilihan paket (§14.6 langkah 4). Isi catatan: judul Lora miring 20 `primary` (dua baris), "3 pertanyaan" 34/700, "Jarak sekarang 3 hari" 14 `text-muted` (jarak dari langkah terendah yang jatuh tempo), lalu garis `rule-strong` dan pertanyaan pertama sesi, Lora 16, paling banyak tiga baris. Jawaban tidak pernah dikirim ke layar.
+- HP: deret digeser ke samping dengan snap, catatan 262 px, titik posisi di bawah bila lebih dari satu. Dari 768 px: kisi. Dari 1024 px: kisi tiga kolom, tombol di kolom ketiga.
+- Satu tombol primary "Review {judul}" mengikuti catatan terpilih, ke `/learn/{id}#review`. Jumlah pertanyaan tidak diulang di tombol, karena sudah besar di catatan.
+- Di laptop, di bawah tombol, satu kalimat dari kode: "Besok ada 3 lagi dari 2 materi." atau "Jumat, 18 Desember ada 2 lagi dari Sejarah Majapahit.". Di HP tidak tampil.
+- Catatan terpilih diberi cincin `primary` dari 768 px. Catatan lain tidak dipudarkan, supaya teksnya tetap lolos kontras (beda dari kanvas).
+
+### 20.2 Materimu
+
+Tiap baris diakhiri tiga titik langkah 20 px (tempel bahan, jelaskan, review) menggantikan chevron: langkah selesai berupa centang coretan di `primary-soft`, langkah sekarang berupa angka di lingkaran `primary`, langkah di depan berupa cincin `control`. Untuk pembaca layar: ", langkah 2 dari 3: Jelaskan" atau ", tiga langkah selesai". Langkahnya sama dengan yang tampil besar di halaman materi (§15.8).
+
+### 20.3 Ruang baca
+
+Buku yang terakhir dibuka tampil sebagai kartu polos "Lanjut baca": ikon `Library` di lingkaran `primary-soft`, judul 16/600, "EPUB · 34%" 14 `text-muted`, chevron. Buku itu tidak diulang di daftar di bawahnya. Kanvas menulis "Hlm 132 dari 216", tetapi nomor halaman tidak disimpan, jadi yang tampil format dan persen.
+
+### 20.4 Laptop, memuat, kosong
+
+- Dari 1024 px: bingkai 1040 px (§15). Deret catatan selebar bingkai; di bawahnya Materimu (kiri) dan Ruang baca 340 px (kanan). Keadaan kosong Belajar tetap 640 px.
+- Memuat: kepala, tiga bentuk catatan kosong, lalu dua kolom baris (§15.5).
+- Tidak ada yang jatuh tempo: bagian Review hari ini tidak tampil, sama seperti sebelumnya.
+
+## 21. Tanya diary-mu dan Laporan tahunan (2026-12-18)
+
+Untuk PRD ASK dan REPORT-5 sampai REPORT-7. Permintaan user: "kerjakan Tanya diary-mu dengan full-text Postgres, laporan tahunan". Tidak ada kanvas tiga arah: susunannya diambil dari §14.6 dan dari pola yang sudah disetujui, tanpa warna, huruf, bentuk coretan, atau wadah baru. Menunggu cek visual user; bila tidak cocok, arahnya diganti lewat kanvas.
+
+### 21.1 Tanya diary-mu di Riwayat
+
+Tidak ada item menu baru (menu tetap lima, §5). Bagian ini ada di tab Riwayat, **di atas kalender**, karena yang ditanya adalah riwayat.
+
+- Kepala bagian "Tanya diary-mu" (§14.3), info 14 `text-muted` di kanan: "Sisa 2 dari 3 hari ini". Habis: "Sudah 3 dari 3 hari ini".
+- Satu field teks (input biasa Plus Jakarta Sans, 16 px, tinggi 52, radius 12, maksimal 300 karakter) dengan label terlihat "Pertanyaanmu" dan placeholder contoh ("Kapan terakhir aku olahraga?"). Di sampingnya, atau di bawahnya di 360 px, tombol sekunder "Tanya" 48 px. Tidak ada tombol primary di bagian ini: tombol primary tetap milik layar lain, dan Riwayat tidak punya satu pun (§2).
+- Free: satu baris 14 `text-muted` di bawah field, "Yang dicari 30 hari terakhir. Premium mencari seluruh riwayat."
+- Enter di field mengirim. Tidak ada kalimat petunjuk cara pakai.
+
+### 21.2 Jawaban
+
+Tampil di bawah field, di atas kalender, dan diganti saat pertanyaan berikutnya dijawab.
+
+- **Memuat:** tombol "Mencari…" dan `aria-busy`; di bawah field dua baris skeleton (§15.5). Field tetap terisi.
+- **Ada jawaban:** satu catatan tempel (§14.3, jawaban acuan menurut §14.6): judul 14/700 `primary` "Jawaban", isi Lora miring 18 `text`, teks biasa (tanpa HTML dan tanpa tautan buatan model). Di bawah catatan, di luar catatan, baris "Dari tulisan:" 14 `text-muted` dan tautan tanggal ("5 Des", "7 Des"), masing-masing target 44 px, yang membuka entri itu di bawah kalender (`/history?month=…&day=…#entri`). Tidak ada tombol di dalam catatan.
+- **Tidak ditemukan:** teks 16 `text-muted` ("Aku tidak menemukannya di diary-mu."), tanpa catatan tempel dan tanpa sumber. Bila AI yang menolak (misalnya diminta mendiagnosis), kalimat dari AI tampil dengan bentuk yang sama.
+- **Krisis:** seperti §9: `CrisisView` dengan teks tetap, tanpa catatan tempel dan tanpa sumber.
+- **Gagal:** baris `role="alert"` 14 `danger` dengan kalimat dari server dan tautan "Coba lagi". Batas kuota harian dan jeda singkat memakai kalimat dari server; jeda singkat tidak menyalahkan kuota.
+- **Kosong, belum ada entri:** field tetap ada; jawabannya "Aku tidak menemukannya di diary-mu." Tidak ada layar kosong terpisah.
+
+### 21.3 Laporan tahunan di tab Laporan
+
+- Laporan terbaru tetap satu lembaran binder dengan Kop "Laporan / Tahunan" dan "Periode / 2026". Angka rata-rata 44/700 `primary`, kalimat perbandingan "dibanding tahun sebelumnya" (hanya bila ada), tren Lora di garis buku, "Pola yang terlihat", "Kaitan antar bagian", lalu catatan tempel "Fokus tahun ini".
+- Di bawah lembaran (bukan di atasnya, grafik tidak di kertas), kepala bagian "Tahunmu dalam angka" dan baris 56 px bergaris `rule`: "Hari menulis" dengan jumlahnya, "Bulan terbaik" dengan nama bulan dan rata-ratanya, "Resolusi" dengan "2 dari 3 tercapai" (baris ini hanya tampil bila tahun itu punya resolusi). Angkanya dari kode. Tidak ada grafik baru.
+- Laporan tahunan lama di daftar "Laporan sebelumnya" memakai baris yang terbuka di tempat seperti yang lain, berlabel "Tahunan, rata-rata 61". Daftar diurutkan dari akhir periode terbaru; pada akhir yang sama (31 Desember) yang tahunan di atas yang bulanan. Jadi pada 1 sampai 3 Januari laporan tahunan menjadi lembaran terbaru, lalu turun satu baris saat laporan mingguan pertama tahun itu muncul. Laporan tahunan selalu ikut dimuat walau sudah lewat dari 30 laporan terakhir.
+- Keadaan kosong tidak berubah.
+
+### 21.4 Riwayat: hari lampau lebih lengkap (PRD DIARY-5)
+
+Di bawah lembaran tulisan hari lampau, di luar lembaran, hanya bagian yang ada datanya:
+
+- Kepala bagian "Hari itu", lalu baris 56 px bergaris `rule`: "Perasaan" dengan nilai "Baik · Segar" (mood dan energi, kata yang sama dengan Hari Ini; satu kata saja bila hanya satu yang diisi), dan satu baris per rencana (judul di kiri; "Selesai" 14 `text-muted` dengan centang coretan di kanan bila selesai, "Belum" bila tidak).
+- Kepala bagian "Analisa hari itu", lalu ringkasan analisa 16 `text` apa adanya. Tanpa skor, tanpa cap, tanpa catatan tempel. Hari bertanda krisis tidak punya bagian ini.
+- Hari ini tidak memakai bagian ini: tulisannya masih bisa diubah dan analisanya dibaca di Hari Ini.
+- Tidak ada bagian sama sekali bila hari itu tidak punya data selain tulisannya.
+
+## 22. Notifikasi (disetujui user 2026-12-19)
+
+Untuk PRD NOTIF. User memilih arah C "garis hari" dari kanvas https://claude.ai/artifact/CNX3EY3WXt5ivzzG1oWXRj. Layar ini pengaturan, jadi tanpa lembaran binder dan tanpa garis buku (§14.6).
+
+### 22.1 Layar Notifikasi (`/settings/notifications`)
+
+- Tautan kembali "Akun" seperti Paket dan WhatsApp, judul "Notifikasi", kalimat "Tiga macam kabar, di jam yang tetap." Kanvas menulis "Paling banyak tiga kabar sehari"; diganti karena Senin bisa empat (laporan, rencana, menulis, analisa).
+- Kepala bagian "Dalam sehari", nama zona ("WIB") 14 `text-muted` di kanan.
+- **Garis hari**, fokus layar: tiga baris berurutan menurut jam. Tiap baris: jam 16/700 `primary` (kolom 46 px, angka tabular), titik 12 px `primary` di atas garis tegak 2 px `rule-strong` yang menghubungkan ketiganya, judul 16/600 dan keterangan 14 `text-muted`, lalu sakelar di kanan. Seluruh baris adalah target sentuh sakelarnya. Sakelar mati: jam dan titiknya `text-muted`.
+
+  | Jam | Judul | Keterangan |
+  | --- | --- | --- |
+  | 07.00 | Rencana pagi | Kalau rencana hari ini masih kosong |
+  | 20.00 | Menulis malam | Kalau hari ini belum ada tulisan |
+  | 22.00 | Hasil siap | Begitu analisa harimu selesai. Laporan datang Senin pagi. |
+
+  Analisa otomatis 22.00 hanya dibuat untuk akun yang menghubungkan WhatsApp (PRD §6). Tanpa itu, baris terakhir menulis "Senin" dan "Jam 07.00, begitu laporan mingguanmu jadi."
+- Di bawahnya tautan "Matikan di perangkat ini". Tidak ada tombol primary saat notifikasi sudah nyala.
+- Sakelar berlaku untuk semua perangkat akun itu; "Matikan di perangkat ini" hanya untuk browser yang sedang dipakai. Sakelar yang gagal disimpan kembali ke posisi semula, dengan kalimat `role="status"` di bawah daftar.
+
+### 22.2 Belum nyala dan tidak bisa dipakai
+
+Pola keadaan kosong (§14.3): kartu polos rata tengah, ikon dalam lingkaran `primary-soft` 56 px, judul 16/700, satu kalimat 16 `text-muted`.
+
+| Keadaan | Ikon | Judul | Kalimat | Aksi |
+| --- | --- | --- | --- | --- |
+| Belum nyala | Bell | Biar nggak kelewat | Ajakan singkat di pagi dan malam hari, dan kabar saat analisamu jadi. Isi tulisanmu tidak pernah ikut tampil. | Primary "Nyalakan notifikasi" |
+| iPhone atau iPad, belum dipasang | Smartphone | Pasang Satu Persen dulu | Di iPhone dan iPad, notifikasi hanya jalan dari aplikasi yang dipasang di layar utama. Buka menu Bagikan, pilih Tambah ke Layar Utama, lalu buka Satu Persen dari sana. | Tidak ada |
+| Izin ditolak | BellOff | Notifikasi diblokir | Browser ini memblokir notifikasi dari Satu Persen. Izinkan lewat pengaturan situs di browser, lalu buka lagi halaman ini. | Tidak ada |
+| Browser tidak mendukung | BellOff | Belum bisa di browser ini | Browser ini tidak mendukung notifikasi. Coba buka Satu Persen di Chrome, Edge, Firefox, atau Safari versi terbaru. | Tidak ada |
+| Server belum dikonfigurasi | Bell | Segera dibuka | Notifikasi sedang disiapkan. | Tidak ada |
+
+Kalau notifikasi sudah nyala di perangkat lain, kartu "Belum nyala" menambah satu baris 14 `text-muted`: "Sudah nyala di 1 perangkat lain." Selama browser diperiksa, tempatnya diisi bentuk abu-abu (§15.5). Gagal menyalakan: kalimat `role="status"` di bawah tombol, tombolnya tetap ada.
+
+### 22.3 Di Akun dan di layar kunci
+
+- Grup "Pengaturan" di Akun mendapat baris "Notifikasi" (ikon Bell) dengan nilai "Mati", "1 perangkat", atau "Segera dibuka".
+- Teks notifikasi tetap di kode (NOTIF-4): "Mau fokus ke apa hari ini?", "Gimana harimu?", "Analisa harimu sudah jadi", "Laporanmu sudah jadi", masing-masing dengan satu kalimat pendek. Tanpa emoji, tanpa nama, tanpa angka.
+- Notifikasi jenis yang sama menggantikan yang lama, tidak menumpuk.
+
+## 23. Afiliasi (disetujui user 2026-12-19)
+
+Untuk PRD AFF. User memilih arah B "tautan dulu" dari kanvas yang sama. Yang perlu diingat di layar ini adalah tautannya, jadi tautan itulah yang memakai catatan tempel (§14.6).
+
+### 23.1 Layar Afiliasi (`/settings/affiliate`)
+
+Berurutan dari atas:
+
+1. Tautan kembali "Akun", judul "Afiliasi", kalimat "Ajak temanmu. Tiap kali mereka bayar Premium, 20% untukmu." Angka persen dari `src/config/affiliate.ts`.
+2. **Catatan tempel "Tautanmu"**, fokus layar: tautan dalam Lora miring 18 `text`, dipatahkan di mana saja bila tidak muat.
+3. Tombol primary "Salin tautan" (ikon Copy). Setelah berhasil, tulisannya "Tersalin" (ikon Check) selama beberapa detik. Bila browser menolak menyalin, baris `role="status"` menulis "Belum tersalin. Tekan lama tautannya untuk menyalin."
+4. Kepala bagian "Komisimu", info kanan "9 mendaftar, 4 premium". Tiga baris 56 px: "Bisa dicairkan", "Masih menunggu" (keterangan "Cair 14 hari setelah pembayaran"), "Sudah dibayar", masing-masing dengan rupiah 16/700 di kanan. Baris "Sedang diproses" (keterangan "Kami hubungi lewat emailmu") hanya tampil bila ada permintaan yang belum dibayar.
+5. Tombol sekunder "Ajukan pencairan Rp 75.800" selebar kolom, hanya saat saldo yang bisa dicairkan mencapai minimum. Di bawah minimum, satu baris 14 `text-muted`: "Bisa dicairkan mulai Rp 50.000." Menekan tombol membuka sheet konfirmasi dengan jumlahnya dan satu tombol primary "Ajukan".
+6. Kepala bagian "Komisi terbaru", info kanan "4 pembayaran". Baris 56 px: "Paket 6 bulan" 16/600, keterangan 14 `text-muted` "18 Des, bisa dicairkan 1 Jan" (atau "bisa dicairkan", "sedang diproses", "sudah dibayar", "dibatalkan"), rupiah di kanan. Paling banyak 20 baris. Komisi yang dibatalkan memakai `text-muted`.
+
+Tidak pernah ada nama, email, atau tanggal daftar orang yang diajak.
+
+### 23.2 Keadaan lain
+
+- **Belum ikut:** kartu polos rata tengah dengan ikon Users, judul "Ajak teman, dapat 20%", kalimat "Kamu dapat tautan sendiri. Kalau temanmu mendaftar lewat situ lalu bayar Premium, 20% dari tiap pembayarannya jadi komisimu.", tombol primary "Jadi afiliator". Tanpa kalimat "Ajak temanmu…" di bawah judul, supaya tidak dobel.
+- **Belum ada komisi:** tiga baris tetap tampil dengan Rp 0, bagian "Komisi terbaru" diganti satu baris 16 `text-muted` "Belum ada komisi. Yang pertama muncul di sini begitu temanmu bayar Premium."
+- **Dijeda pengelola:** tautan dan tombol salin diganti kartu polos "Tautanmu sedang dijeda", "Akun baru dari tautan ini tidak dihitung untuk sementara. Komisi yang sudah ada tetap milikmu."
+- **Memuat:** bentuk abu-abu sesuai susunan (§15.5). **Gagal:** layar gagal bersama (§15.5).
+
+### 23.3 Di Akun
+
+Grup "Langganan" mendapat baris "Afiliasi" (ikon Users) di bawah Paket, tanpa nilai.

@@ -15,7 +15,7 @@ type BookRow = {
   title: string;
   format: BookFormat;
   size_bytes: number;
-  storage_path: string;
+  storage_path: string | null;
   status: "uploading" | "ready";
   location: string | null;
   progress: number | string | null;
@@ -28,8 +28,9 @@ type BookRow = {
  * its own nonce policy (READ-8).
  *
  * The book is read with the user's session, so row level security answers
- * "not found" for anyone else's id; the file itself is fetched by the browser
- * with the same session and the Storage policy decides again.
+ * "not found" for anyone else's id. The file is on the user's device (READ-9);
+ * an earlier upload is fetched with the same session and the Storage policy
+ * decides again.
  */
 export default async function ReadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

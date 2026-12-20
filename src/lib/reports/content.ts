@@ -18,6 +18,10 @@ export const reportContentSchema = z.object({
   focus: z.string(),
   patterns: z.array(z.string()),
   insights: z.array(z.string()),
+  // Only the yearly report carries these (REPORT-6); older rows and the other types leave them out.
+  written_days: z.number().optional(),
+  best_month: z.object({ month: z.string(), average: z.number() }).nullable().optional(),
+  resolutions: z.object({ total: z.number(), achieved: z.number() }).nullable().optional(),
 });
 
 export type ReportContent = z.infer<typeof reportContentSchema>;

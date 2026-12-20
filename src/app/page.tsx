@@ -1,3 +1,4 @@
+import { WHATSAPP_VISIBLE } from "@/config/features";
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -209,35 +210,37 @@ export default async function LandingPage() {
             </p>
           </section>
 
-          <section
-            aria-labelledby="wa-title"
-            className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-x-14"
-          >
-            <div className="flex flex-col gap-3">
-              <h2 id="wa-title" className={sectionTitle}>
-                Curhat lewat WhatsApp
-              </h2>
-              <p className="text-sm text-text-muted md:text-base">
-                Ceritamu di chat ikut masuk ke diary. Ketik SELESAI kapan saja untuk melihat analisa hari itu.
-              </p>
-            </div>
-            <figure
-              aria-label="Contoh percakapan WhatsApp"
-              className="flex flex-col gap-2.5 rounded-[14px] border border-border bg-surface p-[18px] md:p-6"
+          {WHATSAPP_VISIBLE ? (
+            <section
+              aria-labelledby="wa-title"
+              className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-x-14"
             >
-              <p className="text-xs font-bold text-text-muted">Contoh</p>
-              <p className="max-w-[260px] self-end rounded-[16px_16px_4px_16px] bg-primary-soft px-3.5 py-2.5 font-serif text-base text-text">
-                Capek banget, rapat dari pagi sampai sore dan belum sempat makan siang.
-              </p>
-              <p className="max-w-[260px] self-start rounded-[16px_16px_16px_4px] border border-border px-3.5 py-2.5 text-base text-text">
-                Hari yang panjang ya. Wajar kalau badanmu lemas sekarang. Sudah sempat makan sesuatu?
-              </p>
-            </figure>
-          </section>
+              <div className="flex flex-col gap-3">
+                <h2 id="wa-title" className={sectionTitle}>
+                  Curhat lewat WhatsApp
+                </h2>
+                <p className="text-sm text-text-muted md:text-base">
+                  Ceritamu di chat ikut masuk ke diary. Ketik SELESAI kapan saja untuk melihat analisa hari itu.
+                </p>
+              </div>
+              <figure
+                aria-label="Contoh percakapan WhatsApp"
+                className="flex flex-col gap-2.5 rounded-[14px] border border-border bg-surface p-[18px] md:p-6"
+              >
+                <p className="text-xs font-bold text-text-muted">Contoh</p>
+                <p className="max-w-[260px] self-end rounded-[16px_16px_4px_16px] bg-primary-soft px-3.5 py-2.5 font-serif text-base text-text">
+                  Capek banget, rapat dari pagi sampai sore dan belum sempat makan siang.
+                </p>
+                <p className="max-w-[260px] self-start rounded-[16px_16px_16px_4px] border border-border px-3.5 py-2.5 text-base text-text">
+                  Hari yang panjang ya. Wajar kalau badanmu lemas sekarang. Sudah sempat makan sesuatu?
+                </p>
+              </figure>
+            </section>
+          ) : null}
 
           <section aria-labelledby="privacy-title">
             <LandingHead id="privacy-title" title="Privasi" aside="Tulisanmu tetap milikmu" />
-            <ul className="md:grid md:grid-cols-3 md:gap-10">
+            <ul className={cn("md:grid md:gap-10", WHATSAPP_VISIBLE ? "md:grid-cols-3" : "md:grid-cols-2")}>
               {PRIVACY_POINTS.map((point) => (
                 <li
                   key={point}

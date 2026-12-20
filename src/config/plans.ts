@@ -7,13 +7,22 @@
  *   AI_MODEL_*, at the price of a mid-range provider that accepts
  *   data_collection "deny": about USD 0.30 per million input tokens and USD 1.20
  *   per million output tokens, roughly USD 0.44 per million tokens at the 85/15
- *   input/output mix of this app. Exchange rate assumed Rp 16.500 per USD.
- * - A normal premium month is about 360 thousand tokens (about Rp 2.500).
+ *   input/output mix of this app. Exchange rate assumed Rp 19.000 per USD
+ *   (the user, 2026-12-19).
+ * - A normal premium month is about 360 thousand tokens (about Rp 3.000).
  * - The premium soft cap keeps the worst month under half of the cheapest
  *   effective monthly price (the yearly package).
  */
 
 export type Plan = "free" | "premium";
+
+/**
+ * The most a provider may charge for a model call, in USD per million tokens
+ * (decided by the user on 2026-12-19). OpenRouter skips dearer providers, so
+ * the worst month of a heavy user stays where the prices above were worked out.
+ * A request with no provider under these prices fails instead of costing more.
+ */
+export const AI_MAX_PRICE_USD_PER_MILLION = { prompt: 0.3, completion: 1.2 } as const;
 
 /**
  * What each plan may do (PRD.md §8). Every screen and every server check reads
@@ -31,14 +40,19 @@ export type Plan = "free" | "premium";
  * active savings goal, 3 recurring rules; custom categories and category
  * budgets are premium (PRD §8 already listed them as premium).
  *
- * Belajar limits decided by the user on 2026-11-15: free makes 1 material per
- * account and gets 1 AI check a day; premium makes as many as it likes and gets
- * 10 AI checks per material a day. The material cap is repeated in
+ * Belajar limits: free makes 1 material per account and gets 1 AI check a day
+ * (2026-11-15); premium makes as many as it likes and gets 3 AI checks a day
+ * (2026-12-19). The material cap is repeated in
  * 20261115000000_study_and_rate_limits.sql.
  *
- * Ruang baca limits decided by the user on 2026-11-17, the same pattern as
- * Belajar: free uploads 1 book per account (deleting frees nothing); premium
- * keeps up to 2 GB of books. Both are repeated in 20261117000000_reading_room.sql.
+ * Every AI feature has its own allowance (decided by the user on 2026-12-19),
+ * and that is what a user sees. The monthly token cap below sits above the sum
+ * of the premium allowances, so it only guards against what was not foreseen.
+ *
+ * Ruang baca limits: free adds 1 book per account (deleting frees nothing);
+ * premium adds as many as it likes, because the files stay on the user's device
+ * (decided by the user on 2026-12-19). The free limit is repeated in
+ * 20261219020000_books_on_device.sql.
  */
 export type PlanLimits = {
   activeHabits: number | null;
@@ -54,6 +68,12 @@ export type PlanLimits = {
   whatsappRepliesPerDay: number;
   chartDays: number;
   askPerDay: number;
+  /** Screenshots of a transfer or payment read into an entry per local day (EXP-7). */
+  receiptReadsPerDay: number;
+  /** E-statements read per local month (EXP-9, premium only). */
+  statementsPerMonth: number;
+  /** Money analyses written per local month (EXP-10, premium only). */
+  moneyAnalysesPerMonth: number;
   /** How far back Tanya diary-mu searches, in days; null searches the whole history. */
   askHistoryDays: number | null;
   /**
@@ -68,12 +88,10 @@ export type PlanLimits = {
    */
   studyChecks: { scope: "account" | "material"; perDay: number };
   /**
-   * Books the account may ever finish uploading to Ruang baca (READ-2). Counted
-   * from the uploads finished, not the books that still exist.
+   * Books the account may ever add to Ruang baca (READ-2). Counted from the
+   * books added, not the ones that still exist.
    */
   books: number | null;
-  /** Bytes all of the account's books may take together; null means no total cap. */
-  bookStorageBytes: number | null;
 };
 
 export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
@@ -89,11 +107,13 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     whatsappRepliesPerDay: 1,
     chartDays: 30,
     askPerDay: 3,
+    receiptReadsPerDay: 2,
+    statementsPerMonth: 0,
+    moneyAnalysesPerMonth: 0,
     askHistoryDays: 30,
     studyMaterials: 1,
     studyChecks: { scope: "account", perDay: 1 },
     books: 1,
-    bookStorageBytes: null,
   },
   premium: {
     activeHabits: null,
@@ -106,12 +126,14 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     reanalysesPerDay: 3,
     whatsappRepliesPerDay: 30,
     chartDays: 365,
-    askPerDay: 20,
+    askPerDay: 5,
+    receiptReadsPerDay: 2,
+    statementsPerMonth: 4,
+    moneyAnalysesPerMonth: 4,
     askHistoryDays: null,
     studyMaterials: null,
-    studyChecks: { scope: "material", perDay: 10 },
+    studyChecks: { scope: "account", perDay: 3 },
     books: null,
-    bookStorageBytes: 2 * 1024 * 1024 * 1024,
   },
 };
 
@@ -128,7 +150,7 @@ export function limitReached(limit: number | null, current: number): boolean {
  */
 export const MONTHLY_TOKEN_SOFT_CAP: Record<Plan, number> = {
   free: 150_000,
-  premium: 1_200_000,
+  premium: 2_000_000,
 };
 
 export type PremiumPackage = {
@@ -146,10 +168,10 @@ export type PremiumPackage = {
  * first try) and the biggest one at 12 months (the best deal on purpose).
  */
 export const PREMIUM_PACKAGES: readonly PremiumPackage[] = [
-  { id: "1m", months: 1, price: 29_000, label: "1 bulan", note: "Bebas berhenti kapan saja." },
-  { id: "3m", months: 3, price: 74_000, label: "3 bulan", note: "Pas untuk mencoba, sudah lebih hemat." },
-  { id: "6m", months: 6, price: 129_000, label: "6 bulan", note: "Cukup lama untuk melihat kebiasaan berubah." },
-  { id: "12m", months: 12, price: 199_000, label: "12 bulan", note: "Paling hemat, kurang dari Rp 17 ribu sebulan." },
+  { id: "1m", months: 1, price: 50_000, label: "1 bulan", note: "Bebas berhenti kapan saja." },
+  { id: "3m", months: 3, price: 114_000, label: "3 bulan", note: "Pas untuk mencoba, sudah lebih hemat." },
+  { id: "6m", months: 6, price: 199_000, label: "6 bulan", note: "Cukup lama untuk melihat kebiasaan berubah." },
+  { id: "12m", months: 12, price: 313_000, label: "12 bulan", note: "Paling hemat, sekitar Rp 26 ribu sebulan." },
 ];
 
 const BASE_MONTHLY_PRICE = PREMIUM_PACKAGES[0].price;

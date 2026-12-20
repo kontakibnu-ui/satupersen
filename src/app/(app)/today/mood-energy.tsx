@@ -16,37 +16,20 @@ import {
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { ScribbleCircle } from "@/components/notebook";
 import { callAction } from "@/lib/call-action";
+import { ENERGY_WORDS, MOOD_WORDS } from "@/lib/feelings";
 import { cn } from "@/lib/utils";
 import { saveMoodEnergy } from "./actions";
 
 type Option = { word: string; icon: LucideIcon };
 
-const MOOD: readonly Option[] = [
-  { word: "Berat", icon: Frown },
-  { word: "Kurang", icon: Annoyed },
-  { word: "Biasa", icon: Meh },
-  { word: "Baik", icon: Smile },
-  { word: "Senang", icon: Laugh },
-];
+/** The words live in src/lib/feelings.ts, shared with the Riwayat of a past day; the icons are drawn here. */
+const MOOD_ICONS: readonly LucideIcon[] = [Frown, Annoyed, Meh, Smile, Laugh];
+const ENERGY_ICONS: readonly LucideIcon[] = [BatteryWarning, BatteryLow, BatteryMedium, BatteryFull, Zap];
 
-const ENERGY: readonly Option[] = [
-  { word: "Habis", icon: BatteryWarning },
-  { word: "Lelah", icon: BatteryLow },
-  { word: "Cukup", icon: BatteryMedium },
-  { word: "Segar", icon: BatteryFull },
-  { word: "Penuh", icon: Zap },
-];
+const MOOD: readonly Option[] = MOOD_WORDS.map((word, index) => ({ word, icon: MOOD_ICONS[index] }));
+const ENERGY: readonly Option[] = ENERGY_WORDS.map((word, index) => ({ word, icon: ENERGY_ICONS[index] }));
 
 type Field = "mood" | "energy";
-
-/** The word for a chosen mood or energy (1 to 5), for "Yang ikut dianalisa" on Hari Ini. */
-export function feelingWord(field: Field, value: number | null): string | null {
-  if (value === null) {
-    return null;
-  }
-
-  return (field === "mood" ? MOOD : ENERGY)[value - 1]?.word ?? null;
-}
 
 /**
  * Mood and energy (MOOD-1, DESIGN.md §14.3 version 5): one row each, five

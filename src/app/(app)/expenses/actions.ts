@@ -1,5 +1,6 @@
 "use server";
 
+import { releaseFeatureUse, reserveFeatureUse } from "@/lib/ai/feature-quota";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { tokenStanding } from "@/config/plans";
@@ -327,6 +328,12 @@ export async function readReceiptText(input: { text: string }): Promise<ReceiptR
   }
 
   const today = todayKey(context.timeZone);
+  const use = await reserveFeatureUse({ userId: context.userId, plan: context.plan, feature: "receipt", today });
+
+  if (!use.ok) {
+    return use;
+  }
+
   const usages: TokenUsage[] = [];
   let draft: ReceiptDraft | null;
 
@@ -334,6 +341,8 @@ export async function readReceiptText(input: { text: string }): Promise<ReceiptR
     const { reading } = await readReceipt({ text, today }, (usage) => usages.push(usage));
     draft = toReceiptDraft(reading, today);
   } catch (error) {
+    await releaseFeatureUse(context.userId, "receipt", today);
+
     if (error instanceof AiConfigError) {
       return { ok: false, message: RECEIPT_NOT_CONFIGURED };
     }
@@ -463,6 +472,12 @@ export async function readStatementText(input: { text: string }): Promise<Statem
   }
 
   const today = todayKey(context.timeZone);
+  const use = await reserveFeatureUse({ userId: context.userId, plan: context.plan, feature: "statement", today });
+
+  if (!use.ok) {
+    return use;
+  }
+
   const parts = splitStatementParts(text);
   const usages: TokenUsage[] = [];
   let readings: (StatementReading | null)[];
@@ -490,6 +505,8 @@ export async function readStatementText(input: { text: string }): Promise<Statem
       }
     });
   } catch (error) {
+    await releaseFeatureUse(context.userId, "statement", today);
+
     if (error instanceof AiConfigError) {
       return { ok: false, message: STATEMENT_NOT_CONFIGURED };
     }
@@ -506,6 +523,7 @@ export async function readStatementText(input: { text: string }): Promise<Statem
   const read = readings.filter((reading): reading is StatementReading => reading !== null);
 
   if (read.length === 0) {
+    await releaseFeatureUse(context.userId, "statement", today);
     return { ok: false, message: STATEMENT_FAILED };
   }
 

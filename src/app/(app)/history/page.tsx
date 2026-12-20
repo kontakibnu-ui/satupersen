@@ -13,7 +13,10 @@ import {
   startOfMonthKey,
   todayKey,
 } from "@/lib/dates";
+import { askScopeLine } from "@/lib/ask/context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AskDiary } from "./ask-diary";
+import { DayDetails } from "./day-details";
 import { MonthCalendar } from "./month-calendar";
 
 export const metadata: Metadata = {
@@ -47,7 +50,7 @@ export default async function HistoryPage({
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("timezone")
+    .select("timezone, plan")
     .eq("id", userId)
     .maybeSingle();
 
@@ -58,6 +61,19 @@ export default async function HistoryPage({
   const timeZone =
     profile?.timezone && isValidTimeZone(profile.timezone) ? profile.timezone : "Asia/Jakarta";
   const today = todayKey(timeZone);
+  const plan = profile?.plan === "premium" ? "premium" : "free";
+
+  // Tanya diary-mu (ASK-10): how many questions today already used, read with the user's own session.
+  const { data: askRow, error: askError } = await supabase
+    .from("ask_usage")
+    .select("count")
+    .eq("user_id", userId)
+    .eq("date", today)
+    .maybeSingle();
+
+  if (askError) {
+    throw new Error("Pertanyaan hari ini tidak bisa dihitung, jadi riwayat belum bisa ditampilkan");
+  }
 
   const requestedMonth = params.month && isDateKey(`${params.month}-01`) ? params.month : null;
   const monthKey =
@@ -86,11 +102,13 @@ export default async function HistoryPage({
   const entryDays = new Set((monthEntries ?? []).map((row) => row.date as string));
 
   let selectedContent: string | null = null;
+  let selectedMood: number | null = null;
+  let selectedEnergy: number | null = null;
 
   if (selected && entryDays.has(selected)) {
     const { data: entry, error: entryError } = await supabase
       .from("entries")
-      .select("content")
+      .select("content, mood, energy")
       .eq("user_id", userId)
       .eq("date", selected)
       .maybeSingle();
@@ -100,6 +118,8 @@ export default async function HistoryPage({
     }
 
     selectedContent = entry?.content?.trim() ? entry.content : null;
+    selectedMood = entry?.mood ?? null;
+    selectedEnergy = entry?.energy ?? null;
   }
 
   const isToday = selected === today;
@@ -111,6 +131,10 @@ export default async function HistoryPage({
       <ProgressTabs current="riwayat" />
 
       <div className="max-w-[640px]">
+        <div className="mt-6">
+          <AskDiary plan={plan} usedToday={Number(askRow?.count ?? 0)} scopeLine={askScopeLine(plan)} />
+        </div>
+
         <MonthCalendar monthKey={monthKey} today={today} selected={selected} entryDays={entryDays} />
 
         {/* The reading sheet: the chosen day as a diary page on a binder sheet, read only (DIARY-4, §14.2). */}
@@ -148,6 +172,11 @@ export default async function HistoryPage({
               ) : null}
             </BinderSheet>
           )}
+
+          {/* DIARY-5: what else was kept about a past day, read under its sheet. Today is still being written. */}
+          {selected !== null && selectedContent && !isToday ? (
+            <DayDetails userId={userId} date={selected} mood={selectedMood} energy={selectedEnergy} />
+          ) : null}
         </div>
       </div>
     </main>

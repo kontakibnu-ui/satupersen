@@ -6,7 +6,9 @@ import {
   checkExplanation,
   checkReviewAnswers,
   draftGoalSteps,
+  embedTexts,
   getModelFor,
+  isEmbeddingConfigured,
   readReceipt,
   readStatementPart,
   summarizeDay,
@@ -67,6 +69,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** Every call refuses data collection and dear providers. */
+const PROVIDER = { data_collection: "deny", max_price: { prompt: 0.3, completion: 1.2 } };
+
 describe("getModelFor", () => {
   it("reads the model from the environment", () => {
     vi.stubEnv("AI_MODEL_DAILY", "deepseek/test-model");
@@ -103,7 +108,7 @@ describe("summarizeDay", () => {
     expect(body.model).toBe("deepseek/test-model");
     expect(body.temperature).toBe(0.2);
     expect(body.response_format).toEqual({ type: "json_object" });
-    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.provider).toEqual(PROVIDER);
     // Only the readers of the Uang screen turn thinking off.
     expect(body.reasoning).toBeUndefined();
     expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -209,7 +214,7 @@ describe("Belajar: checkExplanation dan checkReviewAnswers (LEARN-2, LEARN-4, LE
     expect(result.questions).toHaveLength(3);
     const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
     expect(body.model).toBe("deepseek/test-model");
-    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.provider).toEqual(PROVIDER);
     expect(body.messages[1].content).toContain("Questions wanted: yes");
   });
 
@@ -294,7 +299,7 @@ describe("readReceipt (EXP-7)", () => {
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
 
     expect(body.model).toBe("deepseek/test-model");
-    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.provider).toEqual(PROVIDER);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages[1].content).toContain("Warung Bu Sri");
     expect(body.messages[1].content).toContain("Today's date: 2026-11-16");
@@ -349,7 +354,7 @@ describe("readStatementPart (EXP-9)", () => {
 
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
 
-    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.provider).toEqual(PROVIDER);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages[1].content).toContain("TRSF KE BUDI");
     expect(body.messages[1].content).toContain("This is part 1 of 2");
@@ -410,7 +415,7 @@ describe("writeMoneyAnalysis (EXP-10)", () => {
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
 
     expect(body.model).toBe("deepseek/report-model");
-    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.provider).toEqual(PROVIDER);
     expect(body.messages[1].content).toContain("Kopi");
   });
 
@@ -455,7 +460,7 @@ describe("draftGoalSteps (GOAL-3)", () => {
 
     const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
 
-    expect(body.provider).toEqual({ data_collection: "deny" });
+    expect(body.provider).toEqual(PROVIDER);
     expect(body.reasoning).toEqual({ enabled: false });
     expect(body.messages[1].content).toContain("Jadi UI designer di startup");
     expect(body.messages[1].content).toContain("Biar tiap hari");
@@ -474,5 +479,118 @@ describe("draftGoalSteps (GOAL-3)", () => {
 
     stubFetch(completion("maaf"), completion('{"steps": []}'));
     await expect(draftGoalSteps(input)).rejects.toThrow(AiOutputError);
+  });
+});
+
+describe("embedTexts (ASK-11)", () => {
+  const vector = (seed: number) => Array.from({ length: 1024 }, (_, at) => (at === 0 ? seed : 0));
+
+  const embeddingsAnswer = (items: { index: number; embedding: number[] }[], usage: unknown = { prompt_tokens: 12, total_tokens: 12, cost: 0.00000012 }) => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ object: "list", data: items, model: "BAAI/bge-m3", usage }),
+  });
+
+  const configure = () => {
+    vi.stubEnv("AI_MODEL_EMBED", "uji/embed-model");
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+  };
+
+  it("mengirim bentuk permintaan yang terkunci dan mengembalikan vektor sesuai urutan teks, walau jawabannya terbalik", async () => {
+    configure();
+    const fetchMock = stubFetch(
+      embeddingsAnswer([
+        { index: 1, embedding: vector(2) },
+        { index: 0, embedding: vector(1) },
+      ]),
+    );
+    const usages: unknown[] = [];
+
+    const result = await embedTexts(["satu", "dua"], (usage) => usages.push(usage));
+
+    expect(result).toEqual([vector(1), vector(2)]);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    const body = JSON.parse(String(init.body));
+
+    expect(url).toBe("https://openrouter.ai/api/v1/embeddings");
+    expect(init.headers.Authorization).toBe("Bearer test-key");
+    expect(body).toEqual({
+      model: "uji/embed-model",
+      input: ["satu", "dua"],
+      provider: { data_collection: "deny", max_price: { prompt: 0.3 } },
+    });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(usages).toEqual([{ model: "uji/embed-model", promptTokens: 12, completionTokens: 0, costUsd: 0.00000012 }]);
+  });
+
+  it("daftar kosong tidak memanggil penyedia", async () => {
+    configure();
+    const fetchMock = stubFetch();
+
+    expect(await embedTexts([])).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("model kosong di env: galat konfigurasi, tidak menebak model", async () => {
+    vi.stubEnv("AI_MODEL_EMBED", "");
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    stubFetch();
+
+    await expect(embedTexts(["satu"])).rejects.toThrow(AiConfigError);
+    await expect(embedTexts(["satu"])).rejects.toThrow(/AI_MODEL_EMBED is empty/);
+  });
+
+  it("isEmbeddingConfigured hanya benar bila model dan kunci ada", () => {
+    vi.stubEnv("AI_MODEL_EMBED", "");
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    expect(isEmbeddingConfigured()).toBe(false);
+
+    vi.stubEnv("AI_MODEL_EMBED", "uji/embed-model");
+    expect(isEmbeddingConfigured()).toBe(true);
+
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    expect(isEmbeddingConfigured()).toBe(false);
+  });
+
+  it("vektor dengan panjang yang salah ditolak, bukan dipotong atau diisi", async () => {
+    configure();
+    stubFetch(embeddingsAnswer([{ index: 0, embedding: [0.1, 0.2, 0.3] }]));
+
+    await expect(embedTexts(["satu"])).rejects.toThrow(AiProviderError);
+  });
+
+  it("jumlah atau indeks yang tidak cocok dengan masukan ditolak", async () => {
+    configure();
+    stubFetch(embeddingsAnswer([{ index: 0, embedding: vector(1) }]));
+    await expect(embedTexts(["satu", "dua"])).rejects.toThrow(/do not fit/);
+
+    stubFetch(
+      embeddingsAnswer([
+        { index: 0, embedding: vector(1) },
+        { index: 0, embedding: vector(2) },
+      ]),
+    );
+    await expect(embedTexts(["satu", "dua"])).rejects.toThrow(/do not fit/);
+  });
+
+  it("penolakan penyedia naik sebagai galat dengan status, tanpa isi masukan", async () => {
+    configure();
+    stubFetch(providerError("No allowed providers are available for the selected model", 404));
+
+    const failure = await embedTexts(["isi diary rahasia"]).catch((error: AiProviderError) => error);
+
+    expect(failure).toBeInstanceOf(AiProviderError);
+    expect((failure as AiProviderError).status).toBe(404);
+    expect((failure as AiProviderError).message).not.toContain("rahasia");
+  });
+
+  it("jawaban tanpa blok pemakaian tetap diterima", async () => {
+    configure();
+    stubFetch({ ok: true, status: 200, text: async () => JSON.stringify({ data: [{ index: 0, embedding: vector(1) }] }) });
+    const usages: unknown[] = [];
+
+    expect(await embedTexts(["satu"], (usage) => usages.push(usage))).toEqual([vector(1)]);
+    expect(usages).toEqual([]);
   });
 });

@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SectionHead } from "@/components/notebook";
-import { PLAN_LIMITS, type Plan } from "@/config/plans";
-import { finishBookUpload, startBookUpload } from "@/lib/books/actions";
+import type { Plan } from "@/config/plans";
+import { addBook } from "@/lib/books/actions";
+import { forgetBook, keepStorage, storeBook } from "@/lib/books/cache";
 import {
   ACCEPT_ATTRIBUTE,
   BOOK_HEAD_BYTES,
@@ -20,7 +21,6 @@ import {
   titleFromFileName,
   type BookFormat,
 } from "@/lib/books/rules";
-import { uploadBookFile } from "@/lib/books/upload";
 import { callAction } from "@/lib/call-action";
 
 export type ShelfBook = {
@@ -29,13 +29,11 @@ export type ShelfBook = {
   format: BookFormat;
   sizeBytes: number;
   progress: number | null;
+  /** When the reader last opened it; null for a book never opened. */
+  openedAt: string | null;
 };
 
-type UploadState =
-  | { kind: "idle" }
-  | { kind: "uploading"; title: string; percent: number }
-  | { kind: "checking"; title: string }
-  | { kind: "failed"; message: string };
+type AddState = { kind: "idle" } | { kind: "saving"; title: string } | { kind: "failed"; message: string };
 
 /** "Ruang baca" with its library icon, as the section head of §14.3. */
 function ShelfTitle() {
@@ -59,16 +57,42 @@ export function BookShelfUnavailable() {
   );
 }
 
-/** How much free room is worth mentioning before it runs out. */
-const NEARLY_FULL_BYTES = 200 * 1024 * 1024;
+/**
+ * The book opened last, as a plain card above the others (DESIGN.md §20): one
+ * tap back to where the user stopped reading. A plain link, like every book,
+ * so the reader loads as a new document (READ-8).
+ */
+function ContinueReading({ book }: { book: ShelfBook }) {
+  const percent = progressPercent(book.progress);
+
+  return (
+    <a
+      href={`/read/${book.id}`}
+      className="mt-3 mb-1 flex min-h-[72px] items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3.5 hover:border-control focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+        <Library size={18} strokeWidth={1.8} className="text-primary" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-text-muted">Lanjut baca</span>
+        <span className="block truncate text-base font-semibold text-text">{book.title}</span>
+        <span className="block text-sm text-text-muted tabular-nums">
+          {FORMAT_LABELS[book.format]}
+          {percent === null ? "" : ` · ${percent}%`}
+        </span>
+      </span>
+      <ChevronRight aria-hidden="true" size={18} strokeWidth={1.6} className="shrink-0 text-text-muted" />
+    </a>
+  );
+}
 
 /**
  * Ruang baca on /learn (PRD.md READ-1, READ-2; DESIGN.md §6 "Lembaran Ruang
- * baca", §14.2). Laid straight on the page under its section head, below the
- * materials: the books, then "Unggah buku" as a link that opens the file
- * picker. The file is checked on the phone first (type
- * from its content, size, plan room) so nothing doomed is uploaded; the server
- * and the database check again.
+ * baca", §14.2, §20). Laid straight on the page under its section head, below the
+ * materials: the book opened last as a plain card "Lanjut baca", the other
+ * books, then "Tambah buku" as a link that opens the file picker. The file is
+ * checked and saved on this device; only its title, format, and size go to the
+ * server, which checks the plan again (READ-9).
  *
  * Each book opens with a plain link, not a client-side navigation, so the
  * reader loads as a new document with its own Content-Security-Policy (READ-8).
@@ -77,21 +101,20 @@ export function BookShelf({
   books,
   plan,
   booksCreated,
-  usedBytes,
+  userId,
 }: {
   books: ShelfBook[];
   plan: Plan;
   booksCreated: number;
-  usedBytes: number;
+  userId: string;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [state, setState] = useState<UploadState>({ kind: "idle" });
+  const [state, setState] = useState<AddState>({ kind: "idle" });
 
-  const roomForAny = bookRoom({ plan, booksCreated, usedBytes, size: 1 });
-  const busy = state.kind === "uploading" || state.kind === "checking";
+  const roomForAny = bookRoom({ plan, booksCreated, size: 1 });
 
-  async function upload(file: File) {
+  async function add(file: File) {
     const title = titleFromFileName(file.name);
     const head = new Uint8Array(await file.slice(0, BOOK_HEAD_BYTES).arrayBuffer());
     const format = detectBookFormat(file.name, head);
@@ -104,44 +127,32 @@ export function BookShelf({
       return;
     }
 
-    const room = bookRoom({ plan, booksCreated, usedBytes, size: file.size });
+    const room = bookRoom({ plan, booksCreated, size: file.size });
 
     if (!room.ok) {
       setState({ kind: "failed", message: room.message });
       return;
     }
 
-    setState({ kind: "uploading", title, percent: 0 });
+    setState({ kind: "saving", title });
 
-    const started = await callAction(() => startBookUpload({ fileName: file.name, format, size: file.size }));
+    // The device keeps the file before the server counts it, so a full phone never uses up the free slot.
+    const bookId = crypto.randomUUID();
 
-    if (!started.ok) {
-      setState({ kind: "failed", message: started.message });
+    if (!(await storeBook(userId, bookId, new Blob([file], { type: CONTENT_TYPES[format] })))) {
+      setState({ kind: "failed", message: "Buku belum bisa disimpan di perangkat ini. Periksa sisa ruangnya." });
       return;
     }
 
-    try {
-      await uploadBookFile({
-        path: started.path,
-        token: started.token,
-        file,
-        contentType: CONTENT_TYPES[format],
-        onProgress: (percent) => setState({ kind: "uploading", title, percent }),
-      });
-    } catch {
-      setState({ kind: "failed", message: "Unggahan terputus. Periksa koneksimu, lalu coba lagi." });
+    const added = await callAction(() => addBook({ bookId, fileName: file.name, format, size: file.size }));
+
+    if (!added.ok) {
+      await forgetBook(userId, bookId);
+      setState({ kind: "failed", message: added.message });
       return;
     }
 
-    setState({ kind: "checking", title });
-
-    const finished = await callAction(() => finishBookUpload({ bookId: started.bookId }));
-
-    if (!finished.ok) {
-      setState({ kind: "failed", message: finished.message });
-      return;
-    }
-
+    void keepStorage();
     setState({ kind: "idle" });
     router.refresh();
   }
@@ -152,16 +163,15 @@ export function BookShelf({
     event.target.value = "";
 
     if (file) {
-      void upload(file);
+      void add(file);
     }
   }
 
-  const totalRoom = PLAN_LIMITS[plan].bookStorageBytes;
-  const roomLeft = totalRoom === null ? null : Math.max(0, totalRoom - usedBytes);
-  const usedNote =
-    totalRoom !== null && roomLeft !== null && roomForAny.ok && books.length > 0 && roomLeft <= NEARLY_FULL_BYTES
-      ? `Tersisa ${formatBytes(roomLeft)} dari ${formatBytes(totalRoom)}.`
-      : null;
+  const lastRead = books.reduce<ShelfBook | null>(
+    (latest, book) => (book.openedAt !== null && (latest === null || book.openedAt > (latest.openedAt ?? "")) ? book : latest),
+    null,
+  );
+  const others = lastRead ? books.filter((book) => book.id !== lastRead.id) : books;
 
   return (
     <section className="mt-6" aria-labelledby="reading-room">
@@ -173,11 +183,15 @@ export function BookShelf({
 
       {books.length === 0 ? (
         <p className="mt-3 text-sm text-text-muted">
-          Unggah PDF, EPUB, DOCX, atau TXT untuk dibaca di sini, lalu jadikan bagian pentingnya materi.
+          Tambahkan PDF, EPUB, DOCX, atau TXT untuk dibaca di sini, lalu jadikan bagian pentingnya materi.
         </p>
-      ) : (
+      ) : null}
+
+      {lastRead ? <ContinueReading book={lastRead} /> : null}
+
+      {others.length > 0 ? (
         <ul className="flex flex-col">
-          {books.map((book) => {
+          {others.map((book) => {
             const percent = progressPercent(book.progress);
 
             return (
@@ -199,27 +213,22 @@ export function BookShelf({
             );
           })}
         </ul>
-      )}
+      ) : null}
 
       {/* Opened by the "Unggah buku" button; hidden, so it is never a second control. */}
       <input ref={input} id="book-file" type="file" accept={ACCEPT_ATTRIBUTE} hidden onChange={pick} />
 
       <div aria-live="polite">
-        {state.kind === "uploading" ? (
-          <p className="py-3 text-sm text-text tabular-nums">
-            Mengunggah {state.title}… {state.percent}%
-          </p>
-        ) : state.kind === "checking" ? (
-          <p className="py-3 text-sm text-text">Memeriksa file…</p>
+        {state.kind === "saving" ? (
+          <p className="py-3 text-sm text-text">Menyimpan {state.title}…</p>
         ) : roomForAny.ok ? (
           <Button
             variant="link"
             onClick={() => input.current?.click()}
-            disabled={busy}
             className="gap-2 text-sm font-semibold text-primary"
           >
             <Upload aria-hidden="true" size={18} strokeWidth={1.8} />
-            Unggah buku
+            Tambah buku
           </Button>
         ) : (
           <p className="py-3 text-sm text-text-muted">
@@ -238,7 +247,9 @@ export function BookShelf({
             {state.message}
           </p>
         ) : null}
-        {usedNote ? <p className="pb-2 text-sm text-text-muted">{usedNote}</p> : null}
+        {books.length > 0 ? (
+          <p className="pb-2 text-sm text-text-muted">Buku disimpan di perangkat ini saja. Simpan juga file aslinya.</p>
+        ) : null}
       </div>
     </section>
   );

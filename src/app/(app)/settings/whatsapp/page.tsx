@@ -1,6 +1,8 @@
+import { WHATSAPP_VISIBLE } from "@/config/features";
 import { ChevronLeft, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, IconBadge } from "@/components/ui/card";
@@ -19,6 +21,10 @@ export const metadata: Metadata = {
  * keys themselves never leave the server.
  */
 export default async function WhatsAppSettingsPage() {
+  if (!WHATSAPP_VISIBLE) {
+    redirect("/settings");
+  }
+
   const supabase = await createSupabaseServerClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;

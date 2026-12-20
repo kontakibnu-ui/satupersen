@@ -75,8 +75,8 @@ test("landing: harga dari src/config/plans.ts, dan tombol mengikuti catatan pake
   // DESIGN §14.3: sticky notes, longest first, prices and savings from plans.ts.
   const notes = pricing.getByRole("radiogroup", { name: "Lama paket premium" });
   await expect(notes.getByRole("radio", { name: "12 bulan" })).toBeChecked();
-  await expect(notes).toContainText("Rp 199.000");
-  await expect(notes.getByText("Rp 24.666 sebulan, hemat 15%")).toBeVisible();
+  await expect(notes).toContainText("Rp 313.000");
+  await expect(notes.getByText("Rp 38.000 sebulan, hemat 24%")).toBeVisible();
   await expect(pricing.getByRole("link", { name: "Pilih 12 bulan" })).toHaveAttribute("href", "/login");
 
   // Tapped again until the page has hydrated and follows the choice.
@@ -110,10 +110,10 @@ test("landing: dial 1% per hari bisa digeser dan diberi label ilustrasi", async 
 test("landing: pertanyaan yang sering muncul bisa dibuka lewat keyboard", async ({ page }) => {
   await page.goto("/");
 
-  const question = page.locator("summary", { hasText: "Apa itu kuota AI bulanan?" });
+  const question = page.locator("summary", { hasText: "Apakah pemakaian AI dibatasi?" });
   await question.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Setiap analisa dan balasan AI memakai token", { exact: false })).toBeVisible();
+  await expect(page.getByText("Ya, tiap fitur punya jatah yang jelas", { exact: false })).toBeVisible();
 });
 
 test("landing: pengguna yang sudah masuk langsung dibawa ke aplikasi", async ({ page }) => {

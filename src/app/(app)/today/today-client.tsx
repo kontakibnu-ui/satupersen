@@ -15,9 +15,13 @@ import {
   writeEntryDraft,
   type DraftResolution,
 } from "@/lib/entry-draft";
+import { feelingWord } from "@/lib/feelings";
 import type { HabitView } from "@/lib/habits";
+import { analysisPlanLine, type PlanForOffers, type SummaryForOffers } from "@/lib/plans";
+import type { PlanGoalChoice, PlanView } from "@/lib/plans-data";
 import { EntryEditor } from "./entry-editor";
-import { feelingWord, MoodEnergy } from "./mood-energy";
+import { PlanSection } from "./plan-section";
+import { MoodEnergy } from "./mood-energy";
 import { SummaryResultView, type SummaryResult, type WeekDay } from "./summary-result";
 
 /**
@@ -58,6 +62,7 @@ export function TodayClient({
   initialMood,
   initialEnergy,
   initialHabits,
+  planData,
   regenLeft: initialRegenLeft,
 }: {
   /** Keys the diary draft kept in this browser (`lib/entry-draft.ts`). */
@@ -73,6 +78,14 @@ export function TodayClient({
   initialMood: number | null;
   initialEnergy: number | null;
   initialHabits: HabitView[];
+  /** Rencana hari ini (PLAN): today's plans and what yesterday left for the offers. */
+  planData: {
+    plans: PlanView[];
+    yesterday: PlanForOffers[];
+    yesterdaySummary: SummaryForOffers | null;
+    goalChoices: PlanGoalChoice[];
+    loadFailed: boolean;
+  };
   regenLeft: number;
 }) {
   // False for the server render and hydration, which must match the server HTML.
@@ -88,6 +101,7 @@ export function TodayClient({
   const [mood, setMood] = useState(initialMood);
   const [energy, setEnergy] = useState(initialEnergy);
   const [habits, setHabits] = useState(initialHabits);
+  const [plans, setPlans] = useState(planData.plans);
 
   // What the score was built from besides the text: mood, energy, and which
   // habits were checked. A change in any of them makes the summary out of date.
@@ -361,7 +375,18 @@ export function TodayClient({
   return (
     <div className="mt-6 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-10">
       <div className="flex min-w-0 flex-col gap-6">
-        {result ? <SummaryResultView result={result} week={week} /> : null}
+        {/* DESIGN.md §19.2: the note stays at the top, under the greeting. */}
+        <PlanSection
+          date={date}
+          plans={plans}
+          setPlans={setPlans}
+          yesterday={planData.yesterday}
+          yesterdaySummary={planData.yesterdaySummary}
+          goalChoices={planData.goalChoices}
+          loadFailed={planData.loadFailed}
+        />
+
+        {result ? <SummaryResultView result={result} week={week} planLine={analysisPlanLine(plans)} /> : null}
 
         {conflictBlock}
 
