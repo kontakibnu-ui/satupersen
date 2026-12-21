@@ -315,7 +315,7 @@ test("Script di dalam buku tidak pernah jalan (READ-8)", async ({ page }) => {
   // Give the inline script, the image error handler, and the parser a moment.
   await page.waitForTimeout(1500);
 
-  expect(await page.title()).toBe("Ruang baca · Satu Persen");
+  expect(await page.title()).toBe("Ruang baca · MyProgres");
   expect(refusals.length, "the browser reports the blocked script").toBeGreaterThan(0);
 });
 

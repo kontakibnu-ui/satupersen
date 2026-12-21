@@ -52,12 +52,37 @@ export function isLoanCategory(category: string): category is LoanCategory {
   return LOAN_CATEGORIES.some((entry) => entry.value === category);
 }
 
+/**
+ * EXP-13: a category the user made is stored as this prefix and its id, so a
+ * new name shows on old entries too. Whether it exists, belongs to the user, and
+ * fits the type is checked by the database (20261222000000_money_tools.sql).
+ */
+export const CUSTOM_CATEGORY_PREFIX = "custom:";
+
+const CUSTOM_CATEGORY_PATTERN = /^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function isCustomCategory(category: string): boolean {
+  return CUSTOM_CATEGORY_PATTERN.test(category);
+}
+
+export function customCategoryValue(id: string): string {
+  return `${CUSTOM_CATEGORY_PREFIX}${id}`;
+}
+
+/** The names of the user's own categories by their stored value, archived ones included. */
+export type CategoryNames = Readonly<Record<string, string>>;
+
 export function categoriesFor(type: EntryType): readonly { value: string; label: string }[] {
   return type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 }
 
 export function isCategoryOf(type: EntryType, category: string): boolean {
   return categoriesFor(type).some((entry) => entry.value === category);
+}
+
+/** What the server accepts for an entry: a built-in category of its type, or one the user made. */
+export function isAcceptableCategory(type: EntryType, category: string): boolean {
+  return isCategoryOf(type, category) || isCustomCategory(category);
 }
 
 export const EXPENSE_CATEGORY_VALUES = EXPENSE_CATEGORIES.map((category) => category.value) as [
@@ -92,7 +117,11 @@ export function isAllowedEntryDate(date: string, today: string): boolean {
   return back >= 0 && back <= MAX_BACKDATE_DAYS;
 }
 
-export function categoryLabel(value: string, type: EntryType = "expense"): string {
+export function categoryLabel(value: string, type: EntryType = "expense", names: CategoryNames = {}): string {
+  if (isCustomCategory(value)) {
+    return names[value] ?? "Lainnya";
+  }
+
   const loan = LOAN_CATEGORIES.find((category) => category.value === value && category.type === type);
 
   return loan?.label ?? categoriesFor(type).find((category) => category.value === value)?.label ?? "Lainnya";

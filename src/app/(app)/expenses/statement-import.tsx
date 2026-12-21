@@ -1,18 +1,21 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { callAction } from "@/lib/call-action";
-import { categoryLabel } from "@/lib/expenses";
+import { categoryLabel, MAX_NOTE_LENGTH } from "@/lib/expenses";
 import { formatRupiah } from "@/lib/format";
 import { hasStatementText, MAX_STATEMENT_TEXT_LENGTH, prepareStatementText, STATEMENT_ACCEPT } from "@/lib/statement";
 import { cn } from "@/lib/utils";
 import { addStatementEntries, readStatementText, type StatementRow } from "./actions";
+import { CategoryChoice } from "./category-choice";
+import type { MoneyChoices } from "./expense-board";
 import { FilePicker } from "./file-picker";
 import { readStatementFile, StatementFileError, type StatementFileProblem, type StatementStage } from "./read-statement-file";
+import { FIELD_LABEL, WalletChoice } from "./tool-fields";
 
 /**
  * "Dari e-statement" (PRD.md EXP-9, DESIGN.md §16.1). The file is read on the
@@ -78,12 +81,14 @@ type Phase =
 
 export function StatementImport({
   file,
+  choices,
   onChooseAnother,
   onManual,
   onReview,
   onSaved,
 }: {
   file: File;
+  choices: MoneyChoices;
   onChooseAnother: (file: File) => void;
   onManual: () => void;
   /** Called once the rows are ready, so the sheet can change its title. */
@@ -245,6 +250,7 @@ export function StatementImport({
         outOfRange={phase.outOfRange}
         partial={phase.partial}
         overLimit={phase.overLimit}
+        choices={choices}
         onSaved={onSaved}
       />
     );
@@ -279,19 +285,28 @@ function busiestMonth(rows: readonly StatementRow[]): string {
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0][0];
 }
 
+/**
+ * The rows to tick. The pencil opens a row in place, so a wrong category or an
+ * unreadable note is fixed here instead of one by one in the cash book.
+ */
 function StatementReview({
-  rows,
+  rows: read,
   outOfRange,
   partial,
   overLimit,
+  choices,
   onSaved,
 }: {
   rows: StatementRow[];
   outOfRange: number;
   partial: boolean;
   overLimit: number;
+  choices: MoneyChoices;
   onSaved: (result: StatementSaved) => void;
 }) {
+  const [rows, setRows] = useState<StatementRow[]>(read);
+  const [openRow, setOpenRow] = useState<number | null>(null);
+  const [walletId, setWalletId] = useState<string | null>(null);
   // Rows that look already written down start unticked.
   const [ticked, setTicked] = useState<boolean[]>(() => rows.map((row) => !row.recorded));
   const [message, setMessage] = useState<string | undefined>(undefined);
@@ -301,6 +316,11 @@ function StatementReview({
   const count = ticked.filter(Boolean).length;
   const recordedCount = rows.filter((row) => row.recorded).length;
   const allTicked = count === rows.length;
+  const labelOf = (row: StatementRow) => categoryLabel(row.category, row.type, choices.names);
+
+  function change(index: number, next: Partial<Pick<StatementRow, "category" | "note">>) {
+    setRows((current) => current.map((row, at) => (at === index ? { ...row, ...next } : row)));
+  }
 
   async function save() {
     if (saving.current || count === 0) {
@@ -315,6 +335,7 @@ function StatementReview({
     const result = await callAction(() =>
       addStatementEntries({
         rows: chosen.map(({ date, type, amount, category, note }) => ({ date, type, amount, category, note })),
+        walletId,
       }),
     );
 
@@ -339,6 +360,12 @@ function StatementReview({
         {partial ? <p className="mt-1">Sebagian isi file belum terbaca, jadi mungkin ada yang terlewat.</p> : null}
       </div>
 
+      {choices.wallets.some((wallet) => !wallet.archived) ? (
+        <div className="mt-4">
+          <WalletChoice wallets={choices.wallets} value={walletId} onChange={setWalletId} />
+        </div>
+      ) : null}
+
       <Button
         variant="link"
         onClick={() => setTicked(rows.map(() => !allTicked))}
@@ -350,31 +377,66 @@ function StatementReview({
       <ul aria-label="Transaksi dari e-statement" className="border-t border-rule">
         {rows.map((row, index) => (
           <li key={`${row.date}-${index}`} className="border-b border-rule">
-            <label className="group flex min-h-14 cursor-pointer items-center gap-3.5 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
-              <input
-                type="checkbox"
-                checked={ticked[index]}
-                onChange={() => setTicked((current) => current.map((value, at) => (at === index ? !value : value)))}
-                className="sr-only"
-              />
-              <span
-                aria-hidden="true"
-                className="flex size-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] border-control text-primary-foreground group-has-checked:border-primary group-has-checked:bg-primary"
-              >
-                <Check size={14} strokeWidth={3} className="opacity-0 group-has-checked:opacity-100" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-base text-text">{row.note || categoryLabel(row.category, row.type)}</span>
-                <span className="block text-sm text-text-muted">
-                  {shortDay(row.date)} · {categoryLabel(row.category, row.type)}
-                  {row.recorded ? " · Sudah tercatat" : ""}
+            <div className="flex items-center gap-1">
+              <label className="group flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
+                <input
+                  type="checkbox"
+                  checked={ticked[index]}
+                  onChange={() => setTicked((current) => current.map((value, at) => (at === index ? !value : value)))}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className="flex size-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] border-control text-primary-foreground group-has-checked:border-primary group-has-checked:bg-primary"
+                >
+                  <Check size={14} strokeWidth={3} className="opacity-0 group-has-checked:opacity-100" />
                 </span>
-              </span>
-              <span className="shrink-0 text-base text-text tabular-nums">
-                {row.type === "income" ? "+" : ""}
-                {formatRupiah(row.amount)}
-              </span>
-            </label>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base text-text">{row.note || labelOf(row)}</span>
+                  <span className="block text-sm text-text-muted">
+                    {shortDay(row.date)} · {labelOf(row)}
+                    {row.recorded ? " · Sudah tercatat" : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 text-base text-text tabular-nums">
+                  {row.type === "income" ? "+" : ""}
+                  {formatRupiah(row.amount)}
+                </span>
+              </label>
+              <button
+                type="button"
+                aria-label={`Ubah ${row.note || labelOf(row)}, ${shortDay(row.date)}`}
+                aria-expanded={openRow === index}
+                onClick={() => setOpenRow((current) => (current === index ? null : index))}
+                className="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors duration-200 hover:bg-surface-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <Pencil aria-hidden="true" size={16} strokeWidth={1.8} />
+              </button>
+            </div>
+            {openRow === index ? (
+              <div className="flex flex-col gap-[18px] pt-1 pb-4">
+                <CategoryChoice
+                  type={row.type}
+                  value={row.category}
+                  onChange={(category) => change(index, { category })}
+                  custom={choices.customCategories}
+                  names={choices.names}
+                />
+                <label className={FIELD_LABEL}>
+                  Catatan
+                  <Input
+                    value={row.note}
+                    onChange={(event) => change(index, { note: event.target.value })}
+                    maxLength={MAX_NOTE_LENGTH}
+                    autoComplete="off"
+                    className="mt-1.5 font-serif font-normal text-primary"
+                  />
+                </label>
+                <Button variant="soft" onClick={() => setOpenRow(null)} className="w-full">
+                  Selesai
+                </Button>
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>

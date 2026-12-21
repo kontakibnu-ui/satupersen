@@ -36,6 +36,23 @@ function matchesSecret(header: string | null, secret: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+/**
+ * Transaksi rutin (PRD.md EXP-16): writes every entry that is due into the cash
+ * book. The database function claims each day through a UNIQUE constraint, so an
+ * overlapping tick writes nothing twice. A failure is logged and the rest of the
+ * tick goes on; the next call catches up.
+ */
+async function writeRecurringEntries(admin: ReturnType<typeof createSupabaseAdminClient>, now: Date): Promise<number | null> {
+  const { data, error } = await admin.rpc("run_recurring_entries", { p_now: now.toISOString() });
+
+  if (error) {
+    console.error("writing recurring entries failed", { code: error.code });
+    return null;
+  }
+
+  return typeof data === "number" ? data : 0;
+}
+
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET;
 
@@ -54,6 +71,9 @@ export async function POST(request: Request) {
 
     // First, so a period that just ended does not get one more premium report.
     const expiredPremiums = await expireEndedPremiums(admin, now);
+
+    // Before the reports, so an entry dated yesterday is counted in them (EXP-16).
+    const recurringEntries = await writeRecurringEntries(admin, now);
 
     // Whose result is finished in this very tick; only they get "sudah jadi" at the end of it (NOTIF-2).
     const ready = new Map<string, ReadyKind>();
@@ -99,7 +119,7 @@ export async function POST(request: Request) {
         })
       : null;
 
-    return NextResponse.json({ ok: true, expiredPremiums, reports, orphanBookFiles, autoSummaries, notifications });
+    return NextResponse.json({ ok: true, expiredPremiums, recurringEntries, reports, orphanBookFiles, autoSummaries, notifications });
   } catch (error) {
     console.error("tick failed", { kind: (error as Error).name });
 

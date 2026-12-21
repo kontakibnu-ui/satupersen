@@ -30,6 +30,21 @@ describe("PLAN_LIMITS (PRD §8)", () => {
     expect(sql).toContain(`plan_limit := ${PLAN_LIMITS.premium.activeGoals};`);
   });
 
+  it("alat uang: 3 dompet, 1 target tabungan, 3 transaksi rutin, dan trigger memakai angka yang sama (EXP-12, EXP-15, EXP-16)", () => {
+    const { activeWallets, activeSavingsGoals, recurringRules } = PLAN_LIMITS.free;
+    expect([activeWallets, activeSavingsGoals, recurringRules]).toEqual([3, 1, 3]);
+    expect(PLAN_LIMITS.premium).toMatchObject({ activeWallets: null, activeSavingsGoals: null, recurringRules: null });
+
+    const sql = migration("20261222000000_money_tools.sql");
+    expect(sql).toMatch(new RegExp(`on public\\.wallets\\s+for each row execute function public\\.enforce_money_limit\\('${activeWallets}'`));
+    expect(sql).toMatch(
+      new RegExp(`on public\\.savings_goals\\s+for each row execute function public\\.enforce_money_limit\\('${activeSavingsGoals}'`),
+    );
+    expect(sql).toMatch(
+      new RegExp(`on public\\.recurring_rules\\s+for each row execute function public\\.enforce_money_limit\\('${recurringRules}'`),
+    );
+  });
+
   it("kategori kustom, budget kategori, dan budget bulanan hanya untuk premium", () => {
     for (const key of ["customCategories", "categoryBudgets", "monthlyBudget"] as const) {
       expect(PLAN_LIMITS.free[key]).toBe(false);

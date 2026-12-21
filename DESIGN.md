@@ -1,4 +1,4 @@
-# DESIGN.md — arah dan aturan desain Satu Persen
+# DESIGN.md — arah dan aturan desain MyProgres
 
 > Versi 5 · 2026-11-17, diperbarui 5.1 · 2026-11-22 (§15), 5.2 · 2026-11-29 (§17 Tujuan). Baca file ini sebelum mengerjakan tugas UI apa pun. Isinya keputusan terkunci.
 > Versi 5.1 (2026-11-22): user menyetujui dua belas usulan optimasi dari kanvas https://claude.ai/artifact/8Vka1v8KPBJhPuWqhkJ2gR (privat). **§15 menggantikan butir lama yang bertentangan dengannya.** Catatan user yang berlaku untuk semua layar: tidak ada kalimat kaku yang terdengar seperti hasil mesin, dan tidak ada baris petunjuk cara memakai antarmuka (contoh yang ditolak: "Ctrl + Enter dari mana saja di halaman ini"). Kalau sebuah layar butuh petunjuk seperti itu, perbaiki susunannya.
@@ -42,7 +42,7 @@ Aturan paling penting di file ini. Penekanan itu terbatas; kalau semua ditonjolk
 | Tujuan & Kebiasaan (`/habits`) | Daftar centang hari ini | "Tambah kebiasaan" hanya saat daftar kosong; selain itu tautan | Baris tujuan (§17.1), streak, identitas |
 | Halaman tujuan | Angka persen | Tidak ada ("Ubah tujuan" tombol sekunder) | Alasan, langkah, kebiasaan pendukung, jejak, arsip |
 | Tujuan baru, ubah tujuan | Form | Simpan tujuan | "Bantu susun langkahnya" (soft), tambah langkah |
-| Uang | Sisa uang bulan ini (total pengeluaran sampai ada pemasukan) | Tambah pengeluaran | Tambah pemasukan (tombol sekunder), "Isi dari screenshot bank" (tautan), perbandingan dan grafik masuk lawan keluar, daftar transaksi, kategori, sisa budget |
+| Uang | Sisa uang bulan ini (total pengeluaran sampai ada pemasukan) | Tambah pengeluaran | Tambah pemasukan (tombol sekunder), "Dari screenshot atau struk" (tautan), perbandingan dan grafik masuk lawan keluar, daftar transaksi, kategori, sisa budget |
 | Progres (tab Grafik) | Angka rata-rata periode dan garis grafik | Tidak ada | Tab bagian, batang dimensi, "sejak mulai" |
 | Progres (tab Riwayat, Laporan) | Kalender dan lembaran baca; laporan terbaru | Tidak ada | Tab bagian |
 | Belajar | Deret catatan "Review hari ini" bila ada (§20); selain itu daftar materi | "Review {judul}" untuk catatan terpilih; "Tambah materi" hanya saat belum ada materi; selain itu tautan | Titik langkah tiap materi, batas paket, Ruang baca dengan kartu "Lanjut baca" dan tautan "Unggah buku" |
@@ -135,7 +135,7 @@ Item aktif: teks `text` tebal **dan** `aria-current`, plus garis emas pendek (di
 - Tidak boleh ada scroll horizontal di lebar 360 px.
 - Orientasi landscape memakai layout HP yang sama dan tetap harus bisa dipakai.
 
-**PWA:** manifest (nama "Satu Persen", ikon "Catatan 1%" (§6) 192 dan 512 px plus maskable, `display: standalone`, `theme_color` warna kertas siang) agar bisa dipasang di layar utama HP. Meta `theme-color` halaman mengikuti mode yang sedang aktif. Tanpa mode offline di MVP.
+**PWA:** manifest (nama "MyProgres", ikon "M yang naik" (§6) 192 dan 512 px plus maskable, `display: standalone`, `theme_color` warna kertas siang) agar bisa dipasang di layar utama HP. Meta `theme-color` halaman mengikuti mode yang sedang aktif. Tanpa mode offline di MVP.
 
 ## 6. Komponen
 
@@ -148,8 +148,8 @@ Item aktif: teks `text` tebal **dan** `aria-current`, plus garis emas pendek (di
 - **Baris kebiasaan.** Judul bagian "Kebiasaan" 16/700 dengan "2 dari 3" di kanan, garis `border` di bawahnya. Baris 56 px dipisah garis rambut seperti buku, tanpa latar tercentang. Lingkaran centang 28 px: tepi `control`, tercentang berisi `primary`. Streak berupa teks 14 px `text-muted` ("5 hari"), tanpa chip dan tanpa api. Dipakai juga di halaman Kebiasaan.
 - **Hasil analisa.** Satu lembaran, bukan tumpukan kartu: label "Analisa hari ini" dengan ikon Stamp; angka selisih dibanding hari berskor terakhir dalam Plus Jakarta Sans 44/700 `primary` ("+24%") berdampingan dengan kalimatnya ("Kamu 24% lebih baik dibanding kemarin"); **strip minggu** tujuh batang (enam hari sebelumnya `rule`, hari ini `primary`, hari tanpa analisa berupa garis tipis), tinggi mengikuti skor tetapi tanpa angka; alasan skor 16 px (SCORE-3); teks analisa, "Yang sudah bagus", dan "Ruang untuk tumbuh" ditulis di garis buku (Lora 18, `primary`, judul daftar Plus Jakarta Sans 14/700); "Untuk besok" di kotak `primary-soft` radius 16. Analisa pertama: ikon tunas dan kalimat "Ini analisa pertamamu…". Skor 0 sampai 100 tidak pernah tampil (keputusan user 2026-11-01). Stempel cincin tidak lagi dipakai di Hari Ini; landing masih memakainya sebagai contoh.
 - **Tulisan yang dilipat.** Setelah dianalisa: judul "Tulisanmu" 16/700 dan tautan "Ubah tulisan" di kanan, lalu empat baris tulisan dalam Lora `primary`, tanpa lembaran.
-- **Logo.** Wordmark saja, tanpa lingkaran "1%" (keputusan user 2026-11-10): "Satu Persen." dengan titik penutup, dalam **Newsreader** (token `font-wordmark`, satu-satunya pemakaian font ini) 22/500 di header, tracking -0,02em, warna `text`, titik ikut warna teks. Versi besar di atas footer landing memakai wordmark yang sama, 400, tanpa stempel. Tanpa ikon, gradasi, atau warna tambahan.
-- **Ikon aplikasi (keputusan user 2026-12-19): Catatan 1%.** Catatan tempel krem `#F3EEE0` (keputusan user 2026-12-20, sebelumnya putih) miring -5° dengan selotip `#A9BDE6` dan "1%" Lora miring 700 `#22355E`, di atas ubin `#22355E`. Dipakai hanya di tempat nama tidak muat: layar utama HP, tab browser, notifikasi, dan foto profil WhatsApp. **Header, footer, dan halaman lain tetap wordmark saja**, jadi ikon ini tidak dipasang di samping nama. Di ikon, "1%" tanpa garis coretan supaya terbaca sampai 16 px; garis coretan hanya di versi besar (`simbol.svg`). Kemiringan -5° pengecualian dari ±1° di §14.7, khusus ikon. Sumber vektor: `design/logo/d2-catatan-persen/`; PNG di `public/icons/` dibuat dari sana (`ikon.svg` untuk 192 dan 512, sudut lurus untuk Apple 180, `ikon-maskable.svg` untuk maskable).
+- **Logo.** Wordmark saja, tanpa lingkaran "1%" (keputusan user 2026-11-10; nama diganti 2026-12-20): "MyProgres." dengan titik penutup, dalam **Newsreader** (token `font-wordmark`, satu-satunya pemakaian font ini) 22/500 di header, tracking -0,02em, warna `text`, titik ikut warna teks. Versi besar di atas footer landing memakai wordmark yang sama, 400, tanpa stempel. Tanpa ikon, gradasi, atau warna tambahan.
+- **Ikon aplikasi (keputusan user 2026-12-20): E3 "M yang naik".** Menggantikan Catatan 1% (2026-12-19). Ubin krem `#F3EEE0` dengan garis buku `rule-strong` `#C5D0E3` (lima garis, jarak 70 px di kanvas 512) dan margin ganda di kiri (§14.3); di atasnya huruf **M** satu goresan tinta `#22355E` (ujung bulat, tebal 50, miring -7° seperti Lora miring), puncak kanan satu langkah lebih tinggi dari kiri, ditutup titik tinta bulat seperti titik penutup nama. Singkatan **MPG** tidak masuk ke ikon; ia dipakai sebagai nama panggilan (mis. nama toko aplikasi, layar pembuka, tagline). Dipakai hanya di tempat nama tidak muat: layar utama HP, tab browser, notifikasi, foto profil WhatsApp. **Header, footer, dan halaman lain tetap wordmark saja**, jadi ikon tidak dipasang di samping nama. Di 16 px garis buku hilang dan M dengan titiknya yang terbaca. Satu-satunya warna di luar token §3 adalah krem ubin dan biru muda `rule-strong`, keduanya sudah dipakai ikon sebelumnya. Sumber vektor dan wordmark: `design/logo/myprogres-e3/` (`ikon.svg` sudut membulat untuk 192 dan 512, `ikon-lurus.svg` untuk Apple 180, `ikon-maskable.svg` dengan isi dikecilkan 0,78 supaya M dan titik masuk lingkaran aman 80%); PNG di `public/icons/` dibuat dari sana. Riwayat putaran A sampai G ada di `design/logo/myprogres-mpg/`.
 
 - **Lembaran (kartu).** `surface`, radius 20, garis rambut `border`, **tanpa bayangan**, padding 20 (24 dari 768 px). Kepala lembaran: ikon garis 18 px berwarna tinta plus judul 20 px Fraunces 500, item opsional di kanan.
 - **Tombol.** Semua berbentuk pill dan minimal 48 px, **tanpa bayangan**. Primary: latar `primary`, teks `primary-foreground`. Sekunder: transparan dengan tepi `control`. Soft: `primary-soft` dengan teks `primary`, untuk aksi kedua yang tenang. Tautan: teks, garis bawah saat hover dan fokus. Ikon di dalam tombol boleh bila membantu (Plus, Stamp, Phone). Tanpa panah "→" di ujung teks tombol.
@@ -216,7 +216,7 @@ Item aktif: teks `text` tebal **dan** `aria-current`, plus garis emas pendek (di
 **Hari Ini, menulis**
 ```
 +------------------------------------+
-| Satu Persen.            [☀ ☾] (I) |  header: logo, sakelar, profil
+| MyProgres.              [☀ ☾] (I) |  header: logo, sakelar, profil
 |------------------------------------|
 | 28  Selasa              (5 hari)   |  84 Fraunces 300 primary
 |     Oktober 2026                   |  halaman kalender
@@ -320,7 +320,7 @@ Lewat budget ditulis sebagai teks ("Lewat Rp 50.000 dari budget"), batang penuh 
 
 **Bottom sheet tambah pengeluaran:** nominal di atas (fokus otomatis, keypad angka), 6 chip kategori, catatan opsional, tanggal (bawaannya hari ini, pemilih tanggal bawaan perangkat; EXP-8), satu tombol "Simpan". Target: selesai dalam 3 ketukan setelah mengetik nominal; tanggal hanya disentuh bila bukan hari ini. Bila tanggalnya di bulan lain, baris status di bawah lembaran total menulis "Tersimpan di Minggu, 15 November 2026." dengan tautan "Lihat bulan itu".
 
-**Isi dari screenshot (EXP-7):** tautan dengan ikon ScanText di bawah dua tombol tambah, tidak bersaing dengan primary. Mengetuknya membuka pemilih gambar HP; sheet "Isi dari screenshot" lalu menampilkan status 16 px ("Menyiapkan pembaca gambar…", "Membaca tulisan di gambar… 45%" dengan angka progres sungguhan dari mesin OCR, "Merapikan hasilnya…"), dua garis skeleton `surface-muted`, dan satu kalimat 14 `text-muted` bahwa gambar tidak diunggah. Berhasil: sheet berganti judul "Cek hasil screenshot", kotak `surface-muted` radius 16 "Diisi dari screenshot. Cek nominal, jenis, dan tanggalnya dulu sebelum disimpan.", dua chip "Uang keluar" dan "Uang masuk", lalu form biasa yang sudah terisi dan satu tombol "Simpan". Gagal: kalimat penyebab dan langkahnya, tombol sekunder "Pilih gambar lain", dan tautan "Isi manual".
+**Isi dari screenshot atau struk (EXP-7):** tautan dengan ikon ScanText di bawah dua tombol tambah, tidak bersaing dengan primary. Mengetuknya membuka pemilih gambar HP; sheet "Isi dari gambar" lalu menampilkan status 16 px ("Menyiapkan pembaca gambar…", "Membaca tulisan di gambar… 45%" dengan angka progres sungguhan dari mesin OCR, "Merapikan hasilnya…"), dua garis skeleton `surface-muted`, dan satu kalimat 14 `text-muted` bahwa gambar tidak diunggah. Berhasil: sheet berganti judul "Cek hasil bacaan", kotak `surface-muted` radius 16 "Diisi dari gambar. Cek nominal, jenis, dan tanggalnya dulu sebelum disimpan.", dua chip "Uang keluar" dan "Uang masuk", lalu form biasa yang sudah terisi dan satu tombol "Simpan". Gagal: kalimat penyebab dan langkahnya, tombol sekunder "Pilih gambar lain", dan tautan "Isi manual".
 
 **Belajar**
 ```
@@ -484,7 +484,7 @@ Tetap dari versi 4: palet satu tinta (§3), Plus Jakarta Sans untuk antarmuka, L
 1. **Karakter dari benda dan coretan tangan, bukan dari warna.** Kertas bertumpuk, catatan tempel, cap tinta, dan coretan pulpen, semuanya dalam satu tinta.
 2. **Kertas hanya untuk yang ditulis atau dibaca sebagai catatan.** Grafik, pengaturan, dan isi buku tidak pernah diletakkan di atas kertas (user, 2026-11-17: grafik di atas kertas "aneh", Akun "jangan terlalu banyak kertas, yang relevan saja").
 3. **Coretan hanya untuk poin highlight**: angka atau frasa kunci, **tidak pernah judul**. Paling banyak satu garis bawah coretan per blok, dan tidak pernah di teks yang sudah punya garis di bawahnya (user, 2026-11-17: garis di bawah judul "nabrak").
-4. **Isi buku di Ruang baca tampil apa adanya dari file** (user, 2026-11-17: "itu perjanjian kita"). Gaya Satu Persen hanya berlaku di luar buku: bar atas, panel Aa, dan bar bawah.
+4. **Isi buku di Ruang baca tampil apa adanya dari file** (user, 2026-11-17: "itu perjanjian kita"). Gaya MyProgres hanya berlaku di luar buku: bar atas, panel Aa, dan bar bawah.
 
 ### 14.2 Kapan memakai apa
 
@@ -521,7 +521,7 @@ Butir-butir ini menggantikan butir §6 dengan nama yang sama.
 - **Tulisan yang belum terkirim (2026-11-18).** Setiap perubahan tulisan juga disimpan di browser sampai server menerimanya. Saat koneksi putus, status simpan menulis "Belum terkirim, aman di perangkat ini" (atau "Koneksi terputus, mencoba lagi" bila browser menolak menyimpan), lalu mencoba lagi sendiri dan langsung saat koneksi kembali. Saat Hari Ini dibuka dan tulisan di server masih sama dengan saat draf ditulis, draf langsung dipakai tanpa pemberitahuan. Bila tulisan hari ini sudah diubah di tempat lain, sebuah kartu polos muncul di atas lembaran tulisan: judul "Ada tulisan yang belum terkirim" 16/700, penjelasan 14 `text-muted`, cuplikan draf Lora 16 `text` (paling banyak 6 baris), tombol sekunder "Pakai tulisan ini" dan tautan "Tetap pakai yang tersimpan". Tidak ada tulisan yang dibuang tanpa user memilih.
 - **Hasil analisa.** Satu lembaran binder, berurutan: label "Analisa hari ini" dengan ikon Stamp; cap tinta dengan kalimat delta; strip minggu (batang `rule`, hari ini `primary`, radius atas 3, hari tanpa analisa garis 2 px); alasan skor 16 px; garis ganda; teks analisa Lora 18 di garis buku; "Yang sudah bagus" (centang coretan) dan "Ruang untuk tumbuh" (lingkaran kecil), judul 14/700 di garis buku; lalu catatan tempel "Untuk besok". Di bawah lembaran: kepala bagian "Tulisanmu" dengan tautan "Ubah tulisan", lalu empat baris tulisan Lora `primary`.
 - **Grafik.** Tidak pernah di atas kertas. Angka fokus 44/700 `primary`, kalimat perbandingan 14 `text-muted` dengan garis bawah coretan di angkanya ("5% di atas"). Garis 2,5 px `primary`, area di bawah garis `primary` 7% rata (tanpa gradasi), kisi putus-putus `border`, sumbu bawah `control`, titik hari ini 4 px dengan lingkaran coretan dan label "hari ini" Lora miring 14 `primary`. Batang dimensi: track `surface-muted`, isi `primary`, angka 14 `text-muted` di kanan. Grafik batang uang: Masuk `primary`, Keluar `rule-strong`; karena kontras batang Keluar rendah, legenda teks dan tabel tersembunyi tetap wajib (§6 Perkembangan uang).
-- **Uang.** Buku kas di lembaran binder: bulan dengan panah 44 px, "Sisa uang bulan ini" 14 `text-muted`, angka rupiah 36/700 `primary` dengan garis bawah coretan, baris Masuk dan Keluar di bawah garis ganda, sisa budget dengan track, tautan "Atur budget". Lalu tombol primary "Tambah pengeluaran", sekunder "Tambah pemasukan", dan tautan "Isi dari screenshot bank". Perkembangan di kartu polos. Daftar catatan bulan ini di lembaran binder, satu kepala bagian per hari (total hari di kanan), ikon kategori dalam lingkaran `primary-soft` 36 px.
+- **Uang.** Buku kas di lembaran binder: bulan dengan panah 44 px, "Sisa uang bulan ini" 14 `text-muted`, angka rupiah 36/700 `primary` dengan garis bawah coretan, baris Masuk dan Keluar di bawah garis ganda, sisa budget dengan track, tautan "Atur budget". Lalu tombol primary "Tambah pengeluaran", sekunder "Tambah pemasukan", dan tautan "Dari screenshot atau struk". Perkembangan di kartu polos. Daftar catatan bulan ini di lembaran binder, satu kepala bagian per hari (total hari di kanan), ikon kategori dalam lingkaran `primary-soft` 36 px.
 - **Pilihan paket premium (Akun > Paket dan landing).** Deret catatan tempel 262 px yang digeser ke samping (scroll-snap ke tengah); catatan berikutnya mengintip di tepi. Urutan 12, 6, 3, lalu 1 bulan. Isi catatan: lama paket Lora miring 20 `primary`, harga 34/700 `primary`, "Rp 16.583 sebulan, hemat 43%" 14 `text-muted` dengan coretan di "hemat 43%", lalu kalimat `note` paket. Harga, harga per bulan, dan persen hemat diambil dari `src/config/plans.ts` (`PREMIUM_PACKAGES`, `packageValue`), tidak ditulis tangan. Di bawahnya titik penanda 8 px (aktif `primary`, lainnya `rule-strong`) dan **satu** tombol primary yang labelnya mengikuti catatan yang tampil ("Pilih 12 bulan"), lalu "Pembayaran premium segera dibuka." Judul "Premium" polos. Di Paket, isi Premium berupa daftar centang coretan langsung di halaman di bawah tombol; di landing, paket Gratis berupa kartu polos dengan tombol sekunder "Mulai gratis".
 - **Akun, Profil, Paket, WhatsApp.** Tanpa lembaran binder dan tanpa garis buku. Profil berupa form di layar Profil dengan input biasa (Plus Jakarta Sans, bukan Lora), tombol sekunder "Simpan". Kuota AI dan nomor WhatsApp di kartu polos. "Hapus akun" tetap tautan kecil `danger` paling bawah.
 - **Akun sebagai menu (varian C, dipilih user 2026-11-19 dari mockup: "layout menu akun pada umumnya", menggantikan susunan blok identitas dan kepala bagian sebelumnya).** Judul "Akun" tanpa kalimat penjelas. Urutan:
@@ -605,7 +605,7 @@ Di bawah 1024 px dan sebelum dianalisa, tepat di atas tombol "Analisa hari ini":
 
 ### 15.3 Uang: satu tombol catat (usulan 3)
 
-Menggantikan tombol primary "Tambah pengeluaran", tombol sekunder "Tambah pemasukan", dan tautan "Isi dari screenshot bank" di §2 dan §14.3. Di halaman hanya ada satu tombol primary "Catat uang" (ikon Plus). Sheet "Catat uang" diawali kontrol segmen "Uang keluar | Uang masuk" (bawaannya keluar, jadi pengeluaran tetap satu ketukan), lalu form biasa yang kategorinya mengikuti jenis. Tautan "Dari screenshot bank" (ikon ScanText) ada tepat di bawah kontrol segmen dan membuka alur §8 "Isi dari screenshot". Judul sheet pengeluaran dan pemasukan baru: "Catat uang".
+Menggantikan tombol primary "Tambah pengeluaran", tombol sekunder "Tambah pemasukan", dan tautan "Dari screenshot atau struk" di §2 dan §14.3. Di halaman hanya ada satu tombol primary "Catat uang" (ikon Plus). Sheet "Catat uang" diawali kontrol segmen "Uang keluar | Uang masuk" (bawaannya keluar, jadi pengeluaran tetap satu ketukan), lalu form biasa yang kategorinya mengikuti jenis. Tautan "Dari screenshot atau struk" (ikon ScanText) ada tepat di bawah kontrol segmen dan membuka alur §8 "Isi dari screenshot". Judul sheet pengeluaran dan pemasukan baru: "Catat uang".
 
 ### 15.4 Mode malam versi 5 (usulan 4)
 
@@ -639,7 +639,7 @@ Untuk PRD EXP-9 dan EXP-10. Arah Analisa dipilih user dari tiga arah di kanvas h
 
 ### 16.1 Dari e-statement (EXP-9)
 
-- **Pintu masuk.** Di sheet "Catat uang", tepat di bawah kontrol segmen, dua tautan sejajar (turun ke baris berikutnya bila sempit): "Dari screenshot bank" (ScanText) dan "Dari e-statement" (FileText). Keduanya tautan, tidak bersaing dengan "Simpan". Pemilih file menerima PDF, CSV, XLSX, dan XLS.
+- **Pintu masuk.** Di sheet "Catat uang", tepat di bawah kontrol segmen, dua tautan sejajar (turun ke baris berikutnya bila sempit): "Dari screenshot atau struk" (ScanText) dan "Dari e-statement" (FileText). Keduanya tautan, tidak bersaing dengan "Simpan". Pemilih file menerima PDF, CSV, XLSX, dan XLS.
 - **Akun gratis.** Mengetuk "Dari e-statement" tidak membuka pemilih file; sheet berganti judul "Dari e-statement" dan berisi satu kalimat 16 ("Baca e-statement ada di Premium. Mutasi dari PDF, CSV, atau Excel bankmu jadi daftar transaksi yang tinggal dicentang."), tombol soft "Lihat Premium" ke Paket, dan tautan "Isi manual".
 - **Membaca.** Judul "Dari e-statement", status 16 dengan progres sungguhan ("Membuka file…", "Membaca halaman 2 dari 5…", "Merapikan transaksinya…"), dua garis skeleton `surface-muted`, dan satu kalimat 14 `text-muted` bahwa file tidak diunggah dan hanya tulisannya yang dikirim dengan nomor rekening dan nama disamarkan.
 - **PDF berpassword.** Kalimat "PDF ini dikunci password.", input password berlabel "Password PDF" (16 px, `autocomplete="off"`), tombol primary "Buka", dan tautan "Pilih file lain". Password salah: "Password-nya belum cocok." di baris status. Password tidak disimpan di mana pun.
@@ -882,9 +882,9 @@ Pola keadaan kosong (§14.3): kartu polos rata tengah, ikon dalam lingkaran `pri
 | Keadaan | Ikon | Judul | Kalimat | Aksi |
 | --- | --- | --- | --- | --- |
 | Belum nyala | Bell | Biar nggak kelewat | Ajakan singkat di pagi dan malam hari, dan kabar saat analisamu jadi. Isi tulisanmu tidak pernah ikut tampil. | Primary "Nyalakan notifikasi" |
-| iPhone atau iPad, belum dipasang | Smartphone | Pasang Satu Persen dulu | Di iPhone dan iPad, notifikasi hanya jalan dari aplikasi yang dipasang di layar utama. Buka menu Bagikan, pilih Tambah ke Layar Utama, lalu buka Satu Persen dari sana. | Tidak ada |
-| Izin ditolak | BellOff | Notifikasi diblokir | Browser ini memblokir notifikasi dari Satu Persen. Izinkan lewat pengaturan situs di browser, lalu buka lagi halaman ini. | Tidak ada |
-| Browser tidak mendukung | BellOff | Belum bisa di browser ini | Browser ini tidak mendukung notifikasi. Coba buka Satu Persen di Chrome, Edge, Firefox, atau Safari versi terbaru. | Tidak ada |
+| iPhone atau iPad, belum dipasang | Smartphone | Pasang MyProgres dulu | Di iPhone dan iPad, notifikasi hanya jalan dari aplikasi yang dipasang di layar utama. Buka menu Bagikan, pilih Tambah ke Layar Utama, lalu buka MyProgres dari sana. | Tidak ada |
+| Izin ditolak | BellOff | Notifikasi diblokir | Browser ini memblokir notifikasi dari MyProgres. Izinkan lewat pengaturan situs di browser, lalu buka lagi halaman ini. | Tidak ada |
+| Browser tidak mendukung | BellOff | Belum bisa di browser ini | Browser ini tidak mendukung notifikasi. Coba buka MyProgres di Chrome, Edge, Firefox, atau Safari versi terbaru. | Tidak ada |
 | Server belum dikonfigurasi | Bell | Segera dibuka | Notifikasi sedang disiapkan. | Tidak ada |
 
 Kalau notifikasi sudah nyala di perangkat lain, kartu "Belum nyala" menambah satu baris 14 `text-muted`: "Sudah nyala di 1 perangkat lain." Selama browser diperiksa, tempatnya diisi bentuk abu-abu (§15.5). Gagal menyalakan: kalimat `role="status"` di bawah tombol, tombolnya tetap ada.
@@ -922,3 +922,37 @@ Tidak pernah ada nama, email, atau tanggal daftar orang yang diajak.
 ### 23.3 Di Akun
 
 Grup "Langganan" mendapat baris "Afiliasi" (ikon Users) di bawah Paket, tanpa nilai.
+
+## 24. Alat uang (2026-12-21)
+
+Untuk PRD EXP-12 sampai EXP-16. User meminta langsung dibangun tanpa wireframe, jadi semua layar memakai ulang pola Hutang & piutang (§18): Uang bertambah satu kartu, detailnya di layar sendiri. Tidak ada token, font, atau bentuk baru. Penilaian akhir tetap di user.
+
+### 24.1 Di Uang
+
+- **Satu kartu, empat baris**, di bawah kartu Hutang & piutang. Bentuknya sama dengan grup menu Akun (§14.3, `src/components/menu-rows.tsx`): Dompet (`Wallet`), Target tabungan (`PiggyBank`), Transaksi rutin (`CalendarClock`), Kategori & budget (`Tags`). Tiap baris satu keterangan: gunanya selama belum dipakai, lalu satu angka yang penting ("Rp 1.150.000 di 2 dompet", "Laptop baru, 25%", "Kos, 5 Januari", "1 kategori lewat budget").
+- **Form Catat uang:** kategori sendiri menyusul kategori bawaan sebagai chip dengan ikon `Tag`. Baris chip "Dompet" hanya tampil bila user punya dompet, dengan "Tanpa dompet" di ujungnya.
+- **Buku kas:** nama dompet menyusul catatan di baris kedua ("makan siang · Tunai").
+
+### 24.2 Dompet (`/expenses/wallets`)
+
+Lembaran binder: "Total di semua dompet", rupiah 36/700 bergaris coretan, lalu baris tiap dompet; yang diarsipkan dilipat di bawahnya. Tombol primary "Tambah dompet", tombol sekunder "Pindah uang" bila ada dua dompet, lalu "Pindahan terakhir" (paling banyak 10). Saldo minus ditulis "−Rp 5.000" tanpa warna merah.
+
+### 24.3 Target tabungan (`/expenses/savings` dan `/expenses/savings/[id]`)
+
+Daftar: nama, persen, batang 6 px, "Rp 500.000 dari Rp 2.000.000", dan satu kalimat. Halaman satu target mengikuti §18.3: yang terkumpul 44/700 sebagai fokus, batang, kalimat, "Sisihkan uang" primary, "Ambil uang" sekunder, riwayat, lalu ubah, arsipkan, hapus.
+
+### 24.4 Transaksi rutin (`/expenses/recurring`)
+
+Dua bagian di satu lembaran: "Berjalan" dan "Berhenti". Baris: ikon kategori, catatannya (atau nama kategori), "Tiap tanggal 5 · berikutnya 5 Januari", nominal. Form memakai susunan Catat uang ditambah "Tiap bulan | Tiap minggu", "Mulai", dan "Sampai (boleh kosong)". Bila mulainya hari ini: "Yang pertama langsung tercatat hari ini."
+
+### 24.5 Kategori & budget (`/expenses/categories`)
+
+"Uang keluar" lalu "Uang masuk". Baris dengan budget mendapat batang 6 px `primary`; lewat budget ditulis "Lewat Rp 30.000 dari Rp 100.000" dengan warna batang yang sama. Ketuk baris untuk mengatur budget. Akun gratis melihat pengeluarannya per kategori dan satu kalimat bahwa kategori sendiri dan budgetnya ada di Premium.
+
+### 24.6 Jatah penuh, memuat, gagal
+
+Jatah gratis yang penuh mengganti tombol tambah dengan kotak `surface-muted` radius 12: "Paket gratis sampai 3 dompet." dan tautan "Lihat Premium". Memuat dan gagal mengikuti §15.5.
+
+### 24.7 Cek hasil e-statement
+
+Tiap baris mendapat tombol pensil 44 px. Mengetuknya membuka kategori dan catatan baris itu di tempat, satu baris sekaligus, dengan tombol soft "Selesai".

@@ -10,12 +10,13 @@ import { recordUsage, tokensUsedThisMonth } from "@/lib/ai/usage";
 import { startOfMonthKey, todayKey } from "@/lib/dates";
 import {
   ENTRY_TYPES,
+  isAcceptableCategory,
   isAllowedEntryDate,
-  isCategoryOf,
   LOAN_CATEGORIES,
   MAX_AMOUNT,
   MAX_NOTE_LENGTH,
 } from "@/lib/expenses";
+import { moneyFailure, walletChoice } from "@/lib/money-tools";
 import { rateLimitMessage, takeAiRateLimit } from "@/lib/rate-limit";
 import {
   hasReadableText,
@@ -57,6 +58,7 @@ const amountField = z
   .max(MAX_AMOUNT, "Nominalnya terlalu besar.");
 
 // A category is only valid for its own type: "gaji" is income, "makan" is not.
+// For one of the user's own (EXP-13) the database checks whose it is and its type.
 const expenseFields = z
   .object({
     type: z.enum(ENTRY_TYPES, "Pilih jenisnya dulu."),
@@ -68,8 +70,9 @@ const expenseFields = z
       .max(MAX_NOTE_LENGTH, `Catatan maksimal ${MAX_NOTE_LENGTH} karakter.`)
       .optional()
       .transform((value) => (value ? value : null)),
+    walletId: walletChoice,
   })
-  .refine((fields) => isCategoryOf(fields.type, fields.category), {
+  .refine((fields) => isAcceptableCategory(fields.type, fields.category), {
     message: "Pilih kategorinya dulu.",
     path: ["category"],
   });
@@ -77,7 +80,8 @@ const expenseFields = z
 const idSchema = z.uuid();
 
 function refresh(): void {
-  revalidatePath("/expenses");
+  // The screens behind Uang (Dompet, Kategori & budget, Analisa) read these rows too.
+  revalidatePath("/expenses", "layout");
 }
 
 const DATE_NOT_ALLOWED = "Tanggalnya tidak bisa dipakai. Pilih hari ini atau sebelumnya, paling jauh setahun ke belakang.";
@@ -92,6 +96,7 @@ export async function addExpense(input: {
   amount: number;
   category: string;
   note?: string;
+  walletId?: string | null;
   date?: string;
 }): Promise<ExpenseActionResult> {
   const parsed = expenseFields.safeParse(input);
@@ -120,23 +125,25 @@ export async function addExpense(input: {
     amount: parsed.data.amount,
     category: parsed.data.category,
     note: parsed.data.note,
+    wallet_id: parsed.data.walletId,
   });
 
   if (error) {
-    return { ok: false, message: GENERIC_FAILURE };
+    return { ok: false, message: moneyFailure(error).message };
   }
 
   refresh();
   return { ok: true };
 }
 
-/** EXP-2: edit the amount, category, and note. The day and the type of an entry stay. */
+/** EXP-2: edit the amount, category, note, and wallet. The day and the type of an entry stay. */
 export async function updateExpense(input: {
   id: string;
   type: string;
   amount: number;
   category: string;
   note?: string;
+  walletId?: string | null;
 }): Promise<ExpenseActionResult> {
   const parsedId = idSchema.safeParse(input.id);
   const parsed = expenseFields.safeParse(input);
@@ -157,14 +164,19 @@ export async function updateExpense(input: {
 
   const { data, error } = await context.supabase
     .from("expenses")
-    .update({ amount: parsed.data.amount, category: parsed.data.category, note: parsed.data.note })
+    .update({
+      amount: parsed.data.amount,
+      category: parsed.data.category,
+      note: parsed.data.note,
+      wallet_id: parsed.data.walletId,
+    })
     .eq("id", parsedId.data)
     .eq("user_id", context.userId)
     .eq("type", parsed.data.type)
     .select("id");
 
   if (error || !data || data.length === 0) {
-    return { ok: false, message: GENERIC_FAILURE };
+    return { ok: false, message: moneyFailure(error).message };
   }
 
   refresh();
@@ -273,7 +285,7 @@ export async function clearBudget(): Promise<ExpenseActionResult> {
 
 export type ReceiptReadResult = { ok: true; draft: ReceiptDraft } | { ok: false; message: string };
 
-const RECEIPT_UNREADABLE = "Tulisan di gambar ini tidak terbaca. Coba screenshot yang lebih jelas, atau isi manual.";
+const RECEIPT_UNREADABLE = "Tulisan di gambar ini tidak terbaca. Coba gambar yang lebih jelas, atau isi manual.";
 const RECEIPT_NOT_FOUND =
   "Nominal transaksi tidak ketemu di gambar ini. Pastikan ini bukti transfer atau pembayaran, atau isi manual.";
 const RECEIPT_FAILED = "Gambar belum berhasil dibaca. Coba lagi, atau isi manual.";
@@ -566,10 +578,12 @@ const statementRow = z
     category: z.string(),
     note: z.string().trim().max(MAX_NOTE_LENGTH),
   })
-  .refine((row) => isCategoryOf(row.type, row.category));
+  .refine((row) => isAcceptableCategory(row.type, row.category));
 
 const statementSave = z.object({
   rows: z.array(statementRow).min(1, "Pilih transaksinya dulu.").max(MAX_STATEMENT_ENTRIES),
+  /** One statement is one account, so its rows share a wallet (EXP-12). */
+  walletId: walletChoice,
 });
 
 /**
@@ -579,6 +593,7 @@ const statementSave = z.object({
  */
 export async function addStatementEntries(input: {
   rows: { date: string; type: string; amount: number; category: string; note: string }[];
+  walletId?: string | null;
 }): Promise<StatementSaveResult> {
   const parsed = statementSave.safeParse(input);
 
@@ -610,11 +625,12 @@ export async function addStatementEntries(input: {
       amount: row.amount,
       category: row.category,
       note: row.note === "" ? null : row.note,
+      wallet_id: parsed.data.walletId,
     })),
   );
 
   if (error) {
-    return { ok: false, message: GENERIC_FAILURE };
+    return { ok: false, message: moneyFailure(error).message };
   }
 
   refresh();

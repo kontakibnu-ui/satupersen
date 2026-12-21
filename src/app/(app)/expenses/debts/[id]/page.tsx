@@ -8,11 +8,12 @@ import { formatDayMonth, formatShortDay, isValidTimeZone, todayKey } from "@/lib
 import { debtStatusLine, deleteDebtQuestion, paidOf, paidPercent, remainingOf } from "@/lib/debts";
 import { loadDebts } from "@/lib/debts-data";
 import { formatRupiah } from "@/lib/format";
+import { loadActiveWallets } from "@/lib/money-tools-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DebtActions, type HistoryRow } from "./debt-actions";
 
 export const metadata: Metadata = {
-  title: "Hutang & piutang · Satu Persen",
+  title: "Hutang & piutang · MyProgres",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,7 +46,10 @@ export default async function DebtPage({ params }: { params: Promise<{ id: strin
 
   const timeZone = profile?.timezone && isValidTimeZone(profile.timezone) ? profile.timezone : "Asia/Jakarta";
   const today = todayKey(timeZone);
-  const [debt] = await loadDebts(supabase, userId, { id });
+  const [[debt], wallets] = await Promise.all([
+    loadDebts(supabase, userId, { id }),
+    loadActiveWallets(supabase, userId),
+  ]);
 
   if (!debt) {
     notFound();
@@ -147,6 +151,7 @@ export default async function DebtPage({ params }: { params: Promise<{ id: strin
           paymentsRecorded,
         )}
         today={today}
+        wallets={wallets}
       />
     </main>
   );

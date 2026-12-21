@@ -20,7 +20,7 @@ import { DayDetails } from "./day-details";
 import { MonthCalendar } from "./month-calendar";
 
 export const metadata: Metadata = {
-  title: "Riwayat · Satu Persen",
+  title: "Riwayat · MyProgres",
 };
 
 /**

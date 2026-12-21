@@ -10,7 +10,7 @@ import { NoticeCard } from "./notice-card";
 import { NotificationsPanel } from "./notifications-panel";
 
 export const metadata: Metadata = {
-  title: "Notifikasi · Satu Persen",
+  title: "Notifikasi · MyProgres",
 };
 
 /**

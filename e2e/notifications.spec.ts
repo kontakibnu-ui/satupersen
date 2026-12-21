@@ -222,7 +222,7 @@ test("alasan yang jelas saat notifikasi tidak bisa dipakai (NOTIF-6)", async ({ 
   const user = await newUser("notif-alasan");
   const cases: [BrowserKind, string][] = [
     ["denied", "Notifikasi diblokir"],
-    ["iphone-tab", "Pasang Satu Persen dulu"],
+    ["iphone-tab", "Pasang MyProgres dulu"],
     ["unsupported", "Belum bisa di browser ini"],
   ];
 

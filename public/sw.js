@@ -1,5 +1,5 @@
 /**
- * The service worker of Satu Persen. It does two things only: show a
+ * The service worker of MyProgres. It does two things only: show a
  * notification, and open the right screen when it is tapped (PRD.md NOTIF-7).
  * No fetch handler and no cache on purpose: there is no offline mode, and a
  * cached page could show one account's diary to the next person on the device.
@@ -32,7 +32,7 @@ self.addEventListener("push", (event) => {
     message = null;
   }
 
-  const title = message && typeof message.title === "string" ? message.title : "Satu Persen";
+  const title = message && typeof message.title === "string" ? message.title : "MyProgres";
   const body = message && typeof message.body === "string" ? message.body : "Ada kabar baru untukmu.";
   const tag = message && typeof message.tag === "string" ? message.tag : "general";
 

@@ -14,7 +14,8 @@
     "eval:daily": "vitest run --config vitest.eval.config.mts daily-score",
     "eval:ask": "vitest run --config vitest.eval.config.mts ask.eval",
     "eval:semantic": "vitest run --config vitest.eval.config.mts semantic.eval",
-    "eval:yearly": "vitest run --config vitest.eval.config.mts yearly.eval"
+    "eval:yearly": "vitest run --config vitest.eval.config.mts yearly.eval",
+    "eval:receipt": "vitest run --config vitest.eval.config.mts receipt.eval"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

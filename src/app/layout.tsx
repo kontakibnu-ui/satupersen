@@ -22,7 +22,7 @@ const lora = Lora({
   variable: "--font-lora",
 });
 
-// The wordmark only ("Satu Persen."), decided by the user on 2026-11-10. The
+// The wordmark only ("MyProgres."), decided by the user on 2026-11-10. The
 // optical-size axis keeps the letters crisp at header size and at footer size.
 const newsreader = Newsreader({
   subsets: ["latin"],

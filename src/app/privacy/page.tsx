@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
-  title: "Privasi · Satu Persen",
+  title: "Privasi · MyProgres",
   alternates: { canonical: "/privacy" },
 };
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
  */
 const SECTIONS: LegalSection[] = [
   {
-    title: "Siapa yang mengelola Satu Persen",
+    title: "Siapa yang mengelola MyProgres",
     paragraphs: [
       "Untuk pertanyaan soal datamu, atau permintaan melihat, membetulkan, dan menghapusnya, kirim email ke satupersendev@gmail.com.",
       "[Nama pengelola dan alamat: menunggu keputusan pengelola.]",
@@ -24,7 +24,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: "Data yang kami simpan",
-    paragraphs: ["Hanya yang kamu berikan atau hasilkan saat memakai Satu Persen:"],
+    paragraphs: ["Hanya yang kamu berikan atau hasilkan saat memakai MyProgres:"],
     items: [
       "Akun: email, nama, timezone, dan persetujuanmu saat mendaftar.",
       "Tulisan harianmu, serta mood dan energi yang kamu pilih. Selama tulisan belum terkirim ke server (misalnya saat koneksi putus), salinannya disimpan sementara di browser perangkatmu supaya tidak hilang. Salinan itu dihapus setelah tulisan tersimpan di server, saat hari berganti, saat akun lain membuka Hari Ini di browser yang sama, dan saat kamu keluar dari akun atau menghapus akun.",
@@ -35,7 +35,7 @@ const SECTIONS: LegalSection[] = [
       "Jika kamu memakai Belajar: bahan yang kamu tempel, penjelasan dan jawaban reviewmu, pertanyaan dan umpan balik yang dibuat dari bahan itu, serta jadwal reviewnya.",
       "Jika kamu memakai Ruang baca: file bukumu disimpan di browser perangkatmu saja dan tidak dikirim ke server kami; yang kami simpan judul, format, ukuran, dan posisi terakhir kamu membacanya. Buku tetap ada di perangkat itu setelah kamu keluar; hilang kalau kamu menghapus bukunya, menghapus akun dari perangkat itu, atau membersihkan data browser. Buku yang diunggah sebelum 19 Desember 2026 masih tersimpan privat di server kami sampai kamu menghapusnya.",
       ...(WHATSAPP_VISIBLE
-        ? ["Jika kamu menghubungkan WhatsApp: nomormu dan pesan yang kamu kirim ke Satu Persen, beserta balasannya."]
+        ? ["Jika kamu menghubungkan WhatsApp: nomormu dan pesan yang kamu kirim ke MyProgres, beserta balasannya."]
         : []),
       "Jika kamu menyalakan notifikasi: alamat langganan yang dibuat browser di tiap perangkat yang kamu nyalakan, kapan dinyalakan dan kapan terakhir dikirimi kabar, serta jenis kabar yang kamu pilih. Isi notifikasinya selalu kalimat umum yang sama untuk semua orang; tulisan, skor, angka uang, dan judul rencana atau tujuanmu tidak pernah ikut.",
       "Jika kamu ikut Afiliasi: kode tautanmu dan komisi dari tiap pembayaran Premium akun yang mendaftar lewat tautanmu (tanggal, paket, jumlah, dan status pencairannya). Kami tidak menyimpan nomor rekening; untuk pencairan kami menghubungimu lewat email akunmu.",

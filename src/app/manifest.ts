@@ -12,8 +12,8 @@ import { THEME_COLOR } from "@/lib/theme";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Satu Persen",
-    short_name: "Satu Persen",
+    name: "MyProgres",
+    short_name: "MyProgres",
     description: "Tulis harimu, lihat analisa dan progresmu.",
     lang: "id",
     start_url: "/today",

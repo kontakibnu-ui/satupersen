@@ -60,7 +60,7 @@ export async function createLinkCode(input: { consent: boolean }): Promise<LinkC
       configured: !(error instanceof WhatsAppConfigError),
     });
 
-    return { ok: false, message: "Nomor WhatsApp Satu Persen belum bisa dibaca. Coba lagi sebentar lagi." };
+    return { ok: false, message: "Nomor WhatsApp MyProgres belum bisa dibaca. Coba lagi sebentar lagi." };
   }
 
   const admin = createSupabaseAdminClient();

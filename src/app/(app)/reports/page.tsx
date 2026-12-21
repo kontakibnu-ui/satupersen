@@ -13,7 +13,7 @@ import { bestMonthLine, resolutionLine } from "@/lib/reports/yearly-stats";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Laporan · Satu Persen",
+  title: "Laporan · MyProgres",
 };
 
 /** The latest reports shown at once: about half a year of weeks plus the months. */

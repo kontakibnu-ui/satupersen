@@ -35,8 +35,8 @@ export const FEATURES = [
   },
   {
     id: "money",
-    label: "Pengeluaran",
-    consequence: "Total bulan ini langsung terlihat. Budget bulanan, yang ikut masuk skor, tersedia di premium.",
+    label: "Uang",
+    consequence: `Sisa uang bulan ini langsung terlihat. Gratis sampai ${PLAN_LIMITS.free.activeWallets} dompet dan ${PLAN_LIMITS.free.recurringRules} transaksi rutin yang tercatat sendiri; budget tersedia di premium.`,
   },
   {
     id: "reports",

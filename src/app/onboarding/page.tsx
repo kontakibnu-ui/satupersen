@@ -6,7 +6,7 @@ import { OnboardingForm } from "./onboarding-form";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
-  title: "Selamat datang · Satu Persen",
+  title: "Selamat datang · MyProgres",
 };
 
 /**

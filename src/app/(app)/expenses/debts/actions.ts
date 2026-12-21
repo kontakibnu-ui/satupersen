@@ -86,7 +86,7 @@ export async function createDebt(input: DebtCreateInput): Promise<{ ok: true; id
     return { ok: false, message: PREMIUM_ONLY };
   }
 
-  const { direction, personName, amount, date, dueDate, note, record } = parsed.data;
+  const { direction, personName, amount, date, dueDate, note, record, walletId } = parsed.data;
 
   if (!isAllowedEntryDate(date, todayKey(context.timeZone))) {
     return { ok: false, message: DATE_NOT_ALLOWED };
@@ -101,6 +101,7 @@ export async function createDebt(input: DebtCreateInput): Promise<{ ok: true; id
     p_due: dueDate,
     p_note: note,
     p_record: record,
+    p_wallet: record ? walletId : null,
   });
 
   if (error || typeof data !== "string") {
@@ -190,7 +191,7 @@ export async function addPayment(input: PaymentInput): Promise<{ ok: true } | { 
     return { ok: false, message: SESSION_ENDED };
   }
 
-  const { debtId, amount, date, record } = parsed.data;
+  const { debtId, amount, date, record, walletId } = parsed.data;
 
   if (!isAllowedEntryDate(date, todayKey(context.timeZone))) {
     return { ok: false, message: DATE_NOT_ALLOWED };
@@ -202,6 +203,7 @@ export async function addPayment(input: PaymentInput): Promise<{ ok: true } | { 
     p_amount: amount,
     p_date: date,
     p_record: record,
+    p_wallet: record ? walletId : null,
   });
 
   if (error) {

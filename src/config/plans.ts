@@ -38,7 +38,8 @@ export const AI_MAX_PRICE_USD_PER_MILLION = { prompt: 0.3, completion: 1.2 } as 
  *
  * Free money limits decided by the user on 2026-11-12: 3 active wallets, 1
  * active savings goal, 3 recurring rules; custom categories and category
- * budgets are premium (PRD §8 already listed them as premium).
+ * budgets are premium (PRD §8 already listed them as premium). Built on
+ * 2026-12-21 (EXP-12 to EXP-16), repeated in 20261222000000_money_tools.sql.
  *
  * Belajar limits: free makes 1 material per account and gets 1 AI check a day
  * (2026-11-15); premium makes as many as it likes and gets 3 AI checks a day
@@ -59,6 +60,8 @@ export type PlanLimits = {
   activeWallets: number | null;
   /** Active goals of Tujuan (GOAL-9). Capped for premium too, so the daily prompt stays short. */
   activeGoals: number;
+  /** Active savings goals (EXP-15). */
+  activeSavingsGoals: number | null;
   recurringRules: number | null;
   customCategories: boolean;
   categoryBudgets: boolean;
@@ -99,6 +102,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     activeHabits: 3,
     activeWallets: 3,
     activeGoals: 1,
+    activeSavingsGoals: 1,
     recurringRules: 3,
     customCategories: false,
     categoryBudgets: false,
@@ -119,6 +123,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     activeHabits: null,
     activeWallets: null,
     activeGoals: 5,
+    activeSavingsGoals: null,
     recurringRules: null,
     customCategories: true,
     categoryBudgets: true,

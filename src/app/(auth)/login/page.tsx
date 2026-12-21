@@ -5,7 +5,7 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
-  title: "Masuk · Satu Persen",
+  title: "Masuk · MyProgres",
 };
 
 /**
@@ -22,7 +22,7 @@ export default async function LoginPage({
 
   return (
     <AuthShell
-      title={signingUp ? "Buat akun Satu Persen" : "Masuk ke Satu Persen"}
+      title={signingUp ? "Buat akun MyProgres" : "Masuk ke MyProgres"}
       description={
         signingUp ? "Mulai catatan harianmu, gratis." : "Lanjutkan catatan harianmu."
       }

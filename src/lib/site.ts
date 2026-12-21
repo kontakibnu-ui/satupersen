@@ -1,5 +1,5 @@
 /**
- * The public address of Satu Persen and the words search engines and AI
+ * The public address of MyProgres and the words search engines and AI
  * assistants read about it (metadata, robots, sitemap, JSON-LD, /llms.txt).
  *
  * The domain is still an open decision (AGENTS.md §7), so the address comes from
@@ -7,12 +7,12 @@
  * (VERCEL_PROJECT_PRODUCTION_URL), and only then from localhost for development.
  */
 
-export const SITE_NAME = "Satu Persen";
+export const SITE_NAME = "MyProgres";
 
-export const SITE_TITLE = "Satu Persen, jadi 1% lebih baik tiap hari";
+export const SITE_TITLE = "MyProgres, jadi 1% lebih baik tiap hari";
 
 export const SITE_DESCRIPTION =
-  "Tulis harimu dalam beberapa kalimat. Satu Persen menganalisanya, memberi skor beserta alasannya, dan menunjukkan seberapa jauh kamu sudah bergerak.";
+  "Tulis harimu dalam beberapa kalimat. MyProgres menganalisanya, memberi skor beserta alasannya, dan menunjukkan seberapa jauh kamu sudah bergerak.";
 
 function parseUrl(value: string | undefined): URL | null {
   const raw = value?.trim();

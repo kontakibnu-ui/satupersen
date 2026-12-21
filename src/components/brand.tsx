@@ -9,7 +9,7 @@ export function Brand({ className }: { className?: string }) {
         className,
       )}
     >
-      Satu Persen.
+      MyProgres.
     </span>
   );
 }

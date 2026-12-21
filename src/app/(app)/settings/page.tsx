@@ -10,10 +10,10 @@ import { pushPublicKey } from "@/lib/push/send";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isWhatsAppConfigured } from "@/lib/whatsapp/client";
 import { AccountData } from "./account-data";
-import { SettingsGroup, SettingsRow } from "./settings-row";
+import { MenuGroup, MenuRow } from "@/components/menu-rows";
 
 export const metadata: Metadata = {
-  title: "Akun · Satu Persen",
+  title: "Akun · MyProgres",
 };
 
 /**
@@ -97,35 +97,35 @@ export default async function SettingsPage() {
       </Link>
 
       <div className="mt-7 flex flex-col gap-7">
-        <SettingsGroup id="group-plan" title="Langganan">
-          <SettingsRow
+        <MenuGroup id="group-plan" title="Langganan">
+          <MenuRow
             href="/settings/plan"
             icon={Ticket}
             title="Paket"
             detail={quotaDetail}
             value={<Chip tone={plan === "premium" ? "primary" : "neutral"}>{plan === "premium" ? "Premium" : "Gratis"}</Chip>}
           />
-          <SettingsRow href="/settings/affiliate" icon={Users} title="Afiliasi" />
-        </SettingsGroup>
+          <MenuRow href="/settings/affiliate" icon={Users} title="Afiliasi" />
+        </MenuGroup>
 
-        <SettingsGroup id="group-settings" title="Pengaturan">
-          <SettingsRow
+        <MenuGroup id="group-settings" title="Pengaturan">
+          <MenuRow
             href="/settings/profile"
             icon={Clock}
             title="Zona waktu"
             value={indonesianZoneName(timeZone) ?? timeZone}
           />
-          <SettingsRow href="/settings/notifications" icon={Bell} title="Notifikasi" value={notificationStatus} />
+          <MenuRow href="/settings/notifications" icon={Bell} title="Notifikasi" value={notificationStatus} />
           {WHATSAPP_VISIBLE ? (
-            <SettingsRow href="/settings/whatsapp" icon={MessageCircle} title="WhatsApp" value={whatsappStatus} />
+            <MenuRow href="/settings/whatsapp" icon={MessageCircle} title="WhatsApp" value={whatsappStatus} />
           ) : null}
-        </SettingsGroup>
+        </MenuGroup>
 
-        <SettingsGroup id="group-data" title="Data dan privasi">
-          <SettingsRow href="/api/account/export" download icon={Download} title="Unduh semua datamu" value="JSON" />
-          <SettingsRow href="/privacy" icon={ShieldCheck} title="Kebijakan privasi" />
-          <SettingsRow href="/terms" icon={FileText} title="Syarat layanan" />
-        </SettingsGroup>
+        <MenuGroup id="group-data" title="Data dan privasi">
+          <MenuRow href="/api/account/export" download icon={Download} title="Unduh semua datamu" value="JSON" />
+          <MenuRow href="/privacy" icon={ShieldCheck} title="Kebijakan privasi" />
+          <MenuRow href="/terms" icon={FileText} title="Syarat layanan" />
+        </MenuGroup>
       </div>
 
       <AccountData userId={userId} />

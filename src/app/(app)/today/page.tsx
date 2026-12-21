@@ -23,7 +23,7 @@ import type { SummaryResult, WeekDay } from "./summary-result";
 import { TodayClient } from "./today-client";
 
 export const metadata: Metadata = {
-  title: "Hari Ini · Satu Persen",
+  title: "Hari Ini · MyProgres",
 };
 
 /**

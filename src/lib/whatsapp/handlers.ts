@@ -62,9 +62,9 @@ BANTUAN: lihat daftar ini
 
 Selain itu, kirim ceritamu seperti ngobrol biasa. Setiap pesan masuk ke diary hari ini.`,
   unknownNumber:
-    "Halo, ini Satu Persen. Nomor ini belum terhubung ke akun. Buka Akun lalu WhatsApp di aplikasi, buat kode, lalu kirim pesan LINK KODE ke sini.",
+    "Halo, ini MyProgres. Nomor ini belum terhubung ke akun. Buka Akun lalu WhatsApp di aplikasi, buat kode, lalu kirim pesan LINK KODE ke sini.",
   linked:
-    "Nomor ini sudah terhubung ke Satu Persen. Kirim ceritamu kapan saja, dan ketik BANTUAN untuk melihat perintah.",
+    "Nomor ini sudah terhubung ke MyProgres. Kirim ceritamu kapan saja, dan ketik BANTUAN untuk melihat perintah.",
   alreadyLinked: "Nomor ini sudah terhubung. Ketik BANTUAN untuk melihat perintah.",
   badCode: "Kode itu tidak dikenali atau sudah kedaluwarsa. Buat kode baru di Akun lalu WhatsApp, lalu kirim lagi.",
   numberTaken: "Nomor ini sudah terhubung ke akun lain.",

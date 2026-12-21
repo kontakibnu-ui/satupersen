@@ -16,7 +16,7 @@ import { StepList } from "./step-list";
 import { TrailList } from "./trail-list";
 
 export const metadata: Metadata = {
-  title: "Tujuan · Satu Persen",
+  title: "Tujuan · MyProgres",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

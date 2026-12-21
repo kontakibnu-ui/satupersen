@@ -1,5 +1,5 @@
 /**
- * Daily score for Satu Persen, from PRD.md §5. SCORE-1: the score is computed
+ * Daily score for MyProgres, from PRD.md §5. SCORE-1: the score is computed
  * here in code, never by the model. The AI only supplies `aiDimensionScore`
  * between 0 and 10, and this module turns every dimension into 0 to 100.
  */

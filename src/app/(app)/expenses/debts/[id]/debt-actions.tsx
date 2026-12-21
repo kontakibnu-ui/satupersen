@@ -9,6 +9,7 @@ import { callAction } from "@/lib/call-action";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteDebt, deletePayment } from "../actions";
+import type { WalletOption } from "../../tool-fields";
 import { DebtEditForm, editTitle, PaymentForm, type EditableDebt, type PayableDebt } from "../debt-forms";
 
 export type HistoryRow = {
@@ -99,6 +100,7 @@ export function DebtActions({
   paymentCount,
   deleteQuestion,
   today,
+  wallets,
 }: {
   debt: EditableDebt;
   /** Null once nothing is left. */
@@ -107,6 +109,7 @@ export function DebtActions({
   paymentCount: number;
   deleteQuestion: string;
   today: string;
+  wallets: WalletOption[];
 }) {
   const router = useRouter();
   const [sheet, setSheet] = useState<"payment" | "edit" | null>(null);
@@ -198,7 +201,7 @@ export function DebtActions({
         {sheet === "edit" ? (
           <DebtEditForm debt={debt} onDone={() => setSheet(null)} />
         ) : sheet === "payment" && payable ? (
-          <PaymentForm debt={payable} today={today} onDone={() => setSheet(null)} />
+          <PaymentForm debt={payable} today={today} wallets={wallets} onDone={() => setSheet(null)} />
         ) : null}
       </Sheet>
     </>

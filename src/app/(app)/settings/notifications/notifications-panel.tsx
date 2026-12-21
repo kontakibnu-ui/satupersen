@@ -138,9 +138,9 @@ export function NotificationsPanel({
 
   if (view === "needs_install") {
     return (
-      <NoticeCard icon={Smartphone} title="Pasang Satu Persen dulu">
+      <NoticeCard icon={Smartphone} title="Pasang MyProgres dulu">
         Di iPhone dan iPad, notifikasi hanya jalan dari aplikasi yang dipasang di layar utama. Buka menu Bagikan,
-        pilih Tambah ke Layar Utama, lalu buka Satu Persen dari sana.
+        pilih Tambah ke Layar Utama, lalu buka MyProgres dari sana.
       </NoticeCard>
     );
   }
@@ -148,7 +148,7 @@ export function NotificationsPanel({
   if (view === "denied") {
     return (
       <NoticeCard icon={BellOff} title="Notifikasi diblokir">
-        Browser ini memblokir notifikasi dari Satu Persen. Izinkan lewat pengaturan situs di browser, lalu buka lagi
+        Browser ini memblokir notifikasi dari MyProgres. Izinkan lewat pengaturan situs di browser, lalu buka lagi
         halaman ini.
       </NoticeCard>
     );
@@ -157,7 +157,7 @@ export function NotificationsPanel({
   if (view === "unsupported") {
     return (
       <NoticeCard icon={BellOff} title="Belum bisa di browser ini">
-        Browser ini tidak mendukung notifikasi. Coba buka Satu Persen di Chrome, Edge, Firefox, atau Safari versi
+        Browser ini tidak mendukung notifikasi. Coba buka MyProgres di Chrome, Edge, Firefox, atau Safari versi
         terbaru.
       </NoticeCard>
     );

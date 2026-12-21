@@ -2,10 +2,10 @@ import { ImageResponse } from "next/og";
 import { SITE_NAME } from "@/lib/site";
 import { SHARE_IMAGE_COLOR as C } from "@/lib/theme";
 
-// The picture shown when a link to Satu Persen is shared (Open Graph), in the
+// The picture shown when a link to MyProgres is shared (Open Graph), in the
 // day palette of DESIGN.md §3: paper, one ink, and the scribbled underline of
 // §14.3 under "1% lebih baik", the same as the landing hero.
-export const alt = "Satu Persen, jadi 1% lebih baik tiap hari";
+export const alt = "MyProgres, jadi 1% lebih baik tiap hari";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

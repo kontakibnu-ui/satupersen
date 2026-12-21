@@ -7,7 +7,7 @@ import { Reader } from "./reader";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
-  title: "Ruang baca · Satu Persen",
+  title: "Ruang baca · MyProgres",
 };
 
 type BookRow = {

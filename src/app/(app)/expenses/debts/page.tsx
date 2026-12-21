@@ -9,12 +9,13 @@ import { isValidTimeZone, todayKey } from "@/lib/dates";
 import { debtTotals, openDebtLine, remainingOf, settledDebtLine, sortOpenDebts } from "@/lib/debts";
 import { loadDebts } from "@/lib/debts-data";
 import { formatRupiah } from "@/lib/format";
+import { loadActiveWallets } from "@/lib/money-tools-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { DebtBoard, type DebtListRow } from "./debt-board";
 
 export const metadata: Metadata = {
-  title: "Hutang & piutang · Satu Persen",
+  title: "Hutang & piutang · MyProgres",
 };
 
 /**
@@ -46,7 +47,7 @@ export default async function DebtsPage() {
   const timeZone = profile?.timezone && isValidTimeZone(profile.timezone) ? profile.timezone : "Asia/Jakarta";
   const today = todayKey(timeZone);
   const isPremium = profile?.plan === "premium";
-  const debts = await loadDebts(supabase, userId);
+  const [debts, wallets] = await Promise.all([loadDebts(supabase, userId), loadActiveWallets(supabase, userId)]);
 
   const header = (
     <PageHeader
@@ -122,6 +123,7 @@ export default async function DebtsPage() {
       <DebtBoard
         canCreate={isPremium}
         today={today}
+        wallets={wallets}
         lent={open.filter((debt) => debt.direction === "lent").map(openRow)}
         borrowed={open.filter((debt) => debt.direction === "borrowed").map(openRow)}
         settled={settled.map((debt) => ({

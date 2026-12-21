@@ -109,7 +109,7 @@ export type ReaderColors = { text: string; background: string; link: string };
 
 /**
  * The CSS put into the book (READ-5). Day: the file's own colours, except DOCX
- * and TXT, which have none and take Satu Persen's paper. Night: the app's
+ * and TXT, which have none and take MyProgres's paper. Night: the app's
  * night text and background replace the book's colours; type and layout stay.
  * The font size scales the book's root size. Colours come from the page's
  * tokens at run time, never written here.

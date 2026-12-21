@@ -2,31 +2,23 @@
 
 import {
   ArrowRightLeft,
-  Banknote,
-  Briefcase,
-  Bus,
+  CalendarClock,
   ChartLine,
   ChevronLeft,
   ChevronRight,
-  Clapperboard,
-  Ellipsis,
   FileText,
-  Gift,
-  GraduationCap,
-  HandCoins,
+  PiggyBank,
   Plus,
-  Receipt,
   ScanText,
-  Store,
+  Tags,
   Target,
   TrendingDown,
   TrendingUp,
-  Utensils,
   Wallet,
-  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MenuRow } from "@/components/menu-rows";
 import { BinderSheet, BLEED, ScribbleUnderline, SectionHead } from "@/components/notebook";
 import { PageHeader } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -36,7 +28,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { callAction } from "@/lib/call-action";
 import { formatDayLabel, formatMonthLabel } from "@/lib/dates";
 import {
-  categoriesFor,
   categoryLabel,
   earliestEntryDate,
   isAllowedEntryDate,
@@ -45,19 +36,23 @@ import {
   MAX_NOTE_LENGTH,
   netOf,
   parseAmount,
+  type CategoryNames,
   type EntryType,
   type MonthComparison,
 } from "@/lib/expenses";
-import { formatRupiah } from "@/lib/format";
+import { formatRupiah, formatSignedRupiah } from "@/lib/format";
+import type { ToolFacts } from "@/lib/money-tools";
 import { hasReadableText, prepareReceiptText, type ReceiptDraft } from "@/lib/receipt";
 import { STATEMENT_ACCEPT } from "@/lib/statement";
 import { cn } from "@/lib/utils";
 import { addExpense, clearBudget, deleteExpense, readReceiptText, setBudget, updateExpense } from "./actions";
+import { CategoryChoice, categoryIcon, type CustomCategoryOption } from "./category-choice";
 import { FilePicker } from "./file-picker";
 import { AmountField, CHOICE_CHIP_CLASS, SEGMENT_CLASS } from "./money-fields";
 import { MoneyChart, type MonthBar } from "./money-chart";
 import { readImageText, type ReadStage } from "./read-image-text";
 import { StatementImport, StatementPremium, type StatementSaved } from "./statement-import";
+import { WalletChoice, type WalletOption } from "./tool-fields";
 
 export type ExpenseItem = {
   id: string;
@@ -65,42 +60,23 @@ export type ExpenseItem = {
   amount: number;
   category: string;
   note: string | null;
+  walletId: string | null;
   /** A row Hutang & piutang wrote (EXP-11): its debt and the person's name. */
   loan: { debtId: string; personName: string } | null;
 };
 /** `net` is the day's money in minus money out. */
 export type DayGroup = { date: string; label: string; net: number; items: ExpenseItem[] };
 
-/** "Rp 5.000", or "−Rp 5.000" when below zero, so a minus is never lost in a thin hyphen. */
-function formatSigned(amount: number): string {
-  return amount < 0 ? `−${formatRupiah(-amount)}` : formatRupiah(amount);
-}
-
-/**
- * The icon of each built-in category in the list and the picker (EXP-3). In
- * the list every icon sits in the same 36 px `primary-soft` circle (§14.3).
- */
-const CATEGORY_LOOK: Record<EntryType, Record<string, { icon: LucideIcon }>> = {
-  expense: {
-    makan: { icon: Utensils },
-    transport: { icon: Bus },
-    kuliah_kerja: { icon: GraduationCap },
-    hiburan: { icon: Clapperboard },
-    tagihan: { icon: Receipt },
-    lainnya: { icon: Ellipsis },
-  },
-  income: {
-    gaji: { icon: Banknote },
-    uang_saku: { icon: HandCoins },
-    usaha: { icon: Store },
-    bonus: { icon: Gift },
-    lainnya: { icon: Briefcase },
-  },
+/** What an entry's form offers beside the built-in categories (EXP-12, EXP-13). */
+export type MoneyChoices = {
+  wallets: WalletOption[];
+  /** The wallet of the entry written last; a new entry starts on it. */
+  defaultWalletId: string | null;
+  /** Empty for a free account: own categories are premium (SUB-1). */
+  customCategories: CustomCategoryOption[];
+  /** The name of every own category, archived ones too, for entries that carry one. */
+  names: CategoryNames;
 };
-
-function lookFor(type: EntryType, category: string): { icon: LucideIcon } {
-  return CATEGORY_LOOK[type][category] ?? CATEGORY_LOOK[type].lainnya;
-}
 
 type Editing =
   | { kind: "add"; type: EntryType; draft?: ReceiptDraft }
@@ -143,6 +119,8 @@ export function ExpenseBoard({
   today,
   analysis,
   debtLines,
+  choices,
+  facts,
 }: {
   monthLabel: string;
   previousMonth: string;
@@ -161,6 +139,9 @@ export function ExpenseBoard({
   analysis: { title: string; fact: string; href: string } | null;
   /** The lines of the Hutang & piutang card (EXP-11, DESIGN.md §18.1). */
   debtLines: string[];
+  choices: MoneyChoices;
+  /** One line per row of the tools card (DESIGN.md §24.1). */
+  facts: ToolFacts;
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -218,6 +199,7 @@ export function ExpenseBoard({
   const left = netOf({ income, expense });
   const remaining = budget === null ? null : budget - expense;
   const usedPercent = budget === null ? 0 : Math.min(100, Math.round((expense / budget) * 100));
+  const walletNames = new Map(choices.wallets.map((wallet) => [wallet.id, wallet.name]));
   const hasHistory = bars.some((bar) => bar.income > 0 || bar.expense > 0);
 
   return (
@@ -227,8 +209,9 @@ export function ExpenseBoard({
       {/* DESIGN.md §15.1: from 1024 px the cash book and the month's entries take
           the left column, the one button and the progress card the right one.
           Below that the right column is "contents", so the phone order stays:
-          cash book, button, progress, entries. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-x-10">
+          cash book, button, progress, entries. The second row takes what is left
+          of a longer right column, so the entries follow the cash book directly. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10">
         <div className="lg:col-start-1 lg:row-start-1">
           <BinderSheet aria-label={`Buku kas ${monthLabel}`} className="mt-6 text-text">
             <div className="-mx-2.5 -mt-1.5 flex items-center justify-between gap-2">
@@ -255,7 +238,7 @@ export function ExpenseBoard({
 
             <p className="mt-1.5 text-sm text-text-muted">{hasIncome ? "Sisa uang bulan ini" : "Total pengeluaran bulan ini"}</p>
             <p className="mt-0.5 font-heading text-[36px] leading-[1.15] font-bold tracking-[-0.02em] text-primary tabular-nums">
-              <ScribbleUnderline>{formatSigned(hasIncome ? left : expense)}</ScribbleUnderline>
+              <ScribbleUnderline>{formatSignedRupiah(hasIncome ? left : expense)}</ScribbleUnderline>
             </p>
 
             {hasIncome ? (
@@ -362,6 +345,16 @@ export function ExpenseBoard({
             <ChevronRight aria-hidden="true" size={18} strokeWidth={1.6} className="shrink-0 text-text-muted" />
           </Link>
 
+          {/* DESIGN.md §24.1: the four tools behind Uang in one card, each with the one fact that matters now. */}
+          <Card as="div" className="mt-3 overflow-hidden p-0 md:p-0">
+            <ul aria-label="Atur uang">
+              <MenuRow href="/expenses/wallets" icon={Wallet} title="Dompet" detail={facts.wallets} />
+              <MenuRow href="/expenses/savings" icon={PiggyBank} title="Target tabungan" detail={facts.savings} />
+              <MenuRow href="/expenses/recurring" icon={CalendarClock} title="Transaksi rutin" detail={facts.recurring} />
+              <MenuRow href="/expenses/categories" icon={Tags} title="Kategori & budget" detail={facts.categories} />
+            </ul>
+          </Card>
+
           {hasHistory ? (
             <Card as="section" aria-label="Perkembangan uang" className="mt-6">
               <h2 className="font-heading text-base font-bold text-text">Perkembangan</h2>
@@ -399,17 +392,19 @@ export function ExpenseBoard({
                     aside={
                       <>
                         {group.net > 0 ? "+" : ""}
-                        {formatSigned(group.net)}
+                        {formatSignedRupiah(group.net)}
                       </>
                     }
                   />
                   <ul className={cn(groupIndex === groups.length - 1 && "[&>li:last-child]:border-b-0")}>
                     {group.items.map((item) => {
-                      const look = lookFor(item.type, item.category);
+                      const walletName = item.walletId ? walletNames.get(item.walletId) : undefined;
 
                       if (isLoanCategory(item.category)) {
-                        return <LoanRow key={item.id} item={item} />;
+                        return <LoanRow key={item.id} item={item} walletName={walletName} />;
                       }
+
+                      const detail = [item.note, walletName].filter(Boolean).join(" · ");
 
                       return (
                         <li key={item.id} className="border-b border-rule">
@@ -418,10 +413,12 @@ export function ExpenseBoard({
                             onClick={() => setEditing({ kind: "edit", item })}
                             className={ENTRY_ROW_CLASS}
                           >
-                            <IconBadge icon={look.icon} />
+                            <IconBadge icon={categoryIcon(item.type, item.category)} />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate">{categoryLabel(item.category, item.type)}</span>
-                              {item.note ? <span className="block truncate text-sm text-text-muted">{item.note}</span> : null}
+                              <span className="block truncate">
+                                {categoryLabel(item.category, item.type, choices.names)}
+                              </span>
+                              {detail ? <span className="block truncate text-sm text-text-muted">{detail}</span> : null}
                             </span>
                             <span className="shrink-0 tabular-nums">
                               {item.type === "income" ? "+" : ""}
@@ -452,6 +449,7 @@ export function ExpenseBoard({
           <StatementImport
             key={editing.id}
             file={editing.file}
+            choices={choices}
             onChooseAnother={startStatement}
             onManual={() => startAdd("expense")}
             onReview={() =>
@@ -473,6 +471,7 @@ export function ExpenseBoard({
             key={editing.item.id}
             type={editing.item.type}
             item={editing.item}
+            choices={choices}
             today={today}
             onDone={() => setEditing(null)}
           />
@@ -483,6 +482,7 @@ export function ExpenseBoard({
             type={editing.type}
             item={null}
             draft={editing.draft}
+            choices={choices}
             today={today}
             onDone={() => setEditing(null)}
             onAdded={onEntrySaved}
@@ -508,15 +508,15 @@ const ENTRY_ROW_CLASS =
  * category, opening its debt. It is changed or deleted only there, so the debt
  * and the cash book keep the same amounts.
  */
-function LoanRow({ item }: { item: ExpenseItem }) {
+function LoanRow({ item, walletName }: { item: ExpenseItem; walletName?: string }) {
+  const label = categoryLabel(item.category, item.type);
+  const detail = [item.loan ? label : null, walletName].filter(Boolean).join(" · ");
   const content = (
     <>
       <IconBadge icon={ArrowRightLeft} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{item.loan?.personName ?? categoryLabel(item.category, item.type)}</span>
-        {item.loan ? (
-          <span className="block truncate text-sm text-text-muted">{categoryLabel(item.category, item.type)}</span>
-        ) : null}
+        <span className="block truncate">{item.loan?.personName ?? label}</span>
+        {detail ? <span className="block truncate text-sm text-text-muted">{detail}</span> : null}
       </span>
       <span className="shrink-0 tabular-nums">
         {item.type === "income" ? "+" : ""}
@@ -544,7 +544,7 @@ function sheetTitle(editing: Editing | null): string {
   }
 
   if (editing?.kind === "receipt") {
-    return "Isi dari screenshot";
+    return "Isi dari gambar";
   }
 
   if (editing?.kind === "statement") {
@@ -560,7 +560,7 @@ function sheetTitle(editing: Editing | null): string {
   }
 
   if (editing?.draft) {
-    return "Cek hasil screenshot";
+    return "Cek hasil bacaan";
   }
 
   return "Catat uang";
@@ -626,7 +626,7 @@ function ReceiptReader({
       }
 
       if (!hasReadableText(text)) {
-        setFailure("Tulisan di gambar ini tidak terbaca. Coba screenshot yang lebih jelas, atau isi manual.");
+        setFailure("Tulisan di gambar ini tidak terbaca. Coba gambar yang lebih jelas, atau isi manual.");
         return;
       }
 
@@ -760,6 +760,7 @@ function ExpenseForm({
   type: initialType,
   item,
   draft,
+  choices,
   today,
   onDone,
   onAdded,
@@ -770,6 +771,7 @@ function ExpenseForm({
   type: EntryType;
   item: ExpenseItem | null;
   draft?: ReceiptDraft;
+  choices: MoneyChoices;
   today: string;
   onDone: () => void;
   /** Called instead of onDone after a new entry is saved, with its day. */
@@ -782,14 +784,10 @@ function ExpenseForm({
   onStatementLocked?: () => void;
 }) {
   const [type, setType] = useState<EntryType>(initialType);
-  const categories = categoriesFor(type);
   const noun = type === "income" ? "pemasukan" : "pengeluaran";
   const [digits, setDigits] = useState(item ? String(item.amount) : draft ? String(draft.amount) : "");
-  const [category, setCategory] = useState<string | null>(
-    item
-      ? (categories.find((entry) => entry.value === item.category)?.value ?? "lainnya")
-      : (draft?.category ?? null),
-  );
+  const [category, setCategory] = useState<string | null>(item?.category ?? draft?.category ?? null);
+  const [walletId, setWalletId] = useState<string | null>(item ? item.walletId : choices.defaultWalletId);
   const [note, setNote] = useState(item?.note ?? draft?.note ?? "");
   const [date, setDate] = useState(draft?.date ?? today);
   const [message, setMessage] = useState<string | undefined>(undefined);
@@ -829,8 +827,8 @@ function ExpenseForm({
 
     const result = await callAction(() =>
       item
-        ? updateExpense({ id: item.id, type, amount, category, note })
-        : addExpense({ type, amount, category, note, date }),
+        ? updateExpense({ id: item.id, type, amount, category, note, walletId })
+        : addExpense({ type, amount, category, note, walletId, date }),
     );
 
     setPending(false);
@@ -871,7 +869,7 @@ function ExpenseForm({
       {draft ? (
         <>
           <p className="rounded-xl bg-surface-muted px-4 py-3 text-sm text-text">
-            Diisi dari screenshot. Cek nominal, jenis, dan tanggalnya dulu sebelum disimpan.
+            Diisi dari gambar. Cek nominal, jenis, dan tanggalnya dulu sebelum disimpan.
           </p>
           <div role="radiogroup" aria-label="Jenis" className="grid grid-cols-2 gap-2">
             {(
@@ -928,7 +926,7 @@ function ExpenseForm({
                 className={buttonVariants({ variant: "link", className: "text-sm font-semibold" })}
               >
                 <ScanText aria-hidden="true" size={18} strokeWidth={2} />
-                Dari screenshot bank
+                Dari screenshot atau struk
               </FilePicker>
             ) : null}
             {onPickStatement ? (
@@ -952,31 +950,13 @@ function ExpenseForm({
 
       <AmountField label="Nominal" value={digits} onChange={setDigits} />
 
-      <div>
-        <p id="category-label" className="text-sm font-semibold text-text">
-          Kategori
-        </p>
-        <div role="radiogroup" aria-labelledby="category-label" className="mt-1.5 flex flex-wrap gap-2">
-          {categories.map((entry) => (
-            <label key={entry.value} className={CHOICE_CHIP_CLASS}>
-              <input
-                type="radio"
-                name="category"
-                value={entry.value}
-                checked={category === entry.value}
-                onChange={() => setCategory(entry.value)}
-                className="sr-only"
-              />
-              {(() => {
-                const Icon = lookFor(type, entry.value).icon;
-
-                return <Icon aria-hidden="true" size={16} strokeWidth={2} />;
-              })()}
-              {entry.label}
-            </label>
-          ))}
-        </div>
-      </div>
+      <CategoryChoice
+        type={type}
+        value={category}
+        onChange={setCategory}
+        custom={choices.customCategories}
+        names={choices.names}
+      />
 
       <label className="block text-sm font-semibold text-text">
         Catatan (opsional)
@@ -989,6 +969,8 @@ function ExpenseForm({
           className="mt-1.5 font-serif font-normal text-primary"
         />
       </label>
+
+      <WalletChoice wallets={choices.wallets} value={walletId} onChange={setWalletId} />
 
       {item ? null : (
         <label className="block text-sm font-semibold text-text">

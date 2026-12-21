@@ -13,7 +13,7 @@ export type BrowserFacts = {
   userAgent: string;
   platform: string;
   maxTouchPoints: number;
-  /** True when Satu Persen was opened from the home screen. */
+  /** True when MyProgres was opened from the home screen. */
   isStandalone: boolean;
 };
 

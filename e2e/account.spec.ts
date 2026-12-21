@@ -3,12 +3,13 @@ import {
   createTestUser,
   deleteTestUser,
   freshAffiliateCode,
+  insertRow,
   jakartaToday,
   localStackIsRunning,
   readRows,
-  seedBudget,
   seedAffiliate,
   seedAskUsage,
+  seedBudget,
   seedCommission,
   seedDailyPlan,
   seedDebt,
@@ -20,6 +21,7 @@ import {
   seedPushDevice,
   seedReferral,
   seedReport,
+  seedSavingsMove,
   seedSummary,
   seedWhatsAppLink,
   setPlan,
@@ -59,6 +61,7 @@ async function fullUser(page: Page, label: string): Promise<TestUser> {
   await seedDebtPayment(user, debt, 100000, today);
   await seedDailyPlan(user, today, `Rencana ${label}`, { done: true });
   await seedAskUsage(user, today, 2);
+  await seedMoneyTools(user, label);
   await seedSummary(user, today, { summary: `Ringkasan ${label}`, score: 70, score_reason: "alasan" });
   await seedReport(user, "weekly", "2026-10-26", "2026-11-01", { status: "done", trend: `Tren ${label}` });
   await seedWhatsAppLink(user, `628${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`);
@@ -83,6 +86,35 @@ async function fullUser(page: Page, label: string): Promise<TestUser> {
   return user;
 }
 
+/** One row in every table of the tools behind Uang (EXP-12 to EXP-16). */
+async function seedMoneyTools(user: TestUser, label: string): Promise<void> {
+  const wallet = async (name: string) =>
+    (await insertRow<{ id: string }>("wallets", { user_id: user.id, name, opening_balance: 500_000 })).id;
+  const bank = await wallet(`Bank ${label}`);
+  const cash = await wallet("Tunai");
+  await insertRow("wallet_transfers", { user_id: user.id, from_wallet: bank, to_wallet: cash, amount: 50_000, date: today });
+  await insertRow("money_categories", { user_id: user.id, type: "expense", name: "Kopi" });
+  await insertRow("category_budgets", {
+    user_id: user.id,
+    category: "makan",
+    month: `${today.slice(0, 7)}-01`,
+    amount: 400_000,
+  });
+  const goal = await insertRow<{ id: string }>("savings_goals", { user_id: user.id, name: "Laptop", target_amount: 2_000_000 });
+  await seedSavingsMove(user, goal.id, 300_000, today);
+  await insertRow("recurring_rules", {
+    user_id: user.id,
+    type: "expense",
+    amount: 900_000,
+    category: "tagihan",
+    note: "Kos",
+    wallet_id: bank,
+    frequency: "monthly",
+    anchor_day: 1,
+    next_date: `${Number(today.slice(0, 4)) + 1}-12-01`,
+  });
+}
+
 const affiliateIds = new Map<string, { affiliateId: string; invited: TestUser }>();
 
 const OWNED_TABLES: [string, string][] = [
@@ -100,6 +132,13 @@ const OWNED_TABLES: [string, string][] = [
   ["debt_payments", "user_id"],
   ["daily_plans", "user_id"],
   ["ask_usage", "user_id"],
+  ["wallets", "user_id"],
+  ["wallet_transfers", "user_id"],
+  ["money_categories", "user_id"],
+  ["category_budgets", "user_id"],
+  ["savings_goals", "user_id"],
+  ["savings_moves", "user_id"],
+  ["recurring_rules", "user_id"],
   ["push_subscriptions", "user_id"],
   ["push_settings", "user_id"],
   ["affiliates", "user_id"],
@@ -117,7 +156,7 @@ test("export: semua data milik sendiri dalam satu berkas JSON, tanpa data orang 
 
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("application/json");
-  expect(response.headers()["content-disposition"]).toMatch(/attachment; filename="satupersen-data-\d{4}-\d{2}-\d{2}\.json"/);
+  expect(response.headers()["content-disposition"]).toMatch(/attachment; filename="myprogres-data-\d{4}-\d{2}-\d{2}\.json"/);
   expect(response.headers()["cache-control"]).toBe("no-store");
 
   const raw = await response.text();
@@ -138,6 +177,13 @@ test("export: semua data milik sendiri dalam satu berkas JSON, tanpa data orang 
     expect.objectContaining({ direction: "lent", person_name: "Teman pemilik", amount: 300000, settled_on: null }),
   ]);
   expect(data.debt_payments).toEqual([expect.objectContaining({ debt_id: data.debts[0].id, amount: 100000, date: today })]);
+  expect(data.wallets.map((wallet: { name: string }) => wallet.name).sort()).toEqual(["Bank pemilik", "Tunai"]);
+  expect(data.wallet_transfers).toEqual([expect.objectContaining({ amount: 50_000, date: today })]);
+  expect(data.money_categories).toEqual([expect.objectContaining({ type: "expense", name: "Kopi" })]);
+  expect(data.category_budgets).toEqual([expect.objectContaining({ category: "makan", amount: 400_000 })]);
+  expect(data.savings_goals).toEqual([expect.objectContaining({ name: "Laptop", target_amount: 2_000_000 })]);
+  expect(data.savings_moves).toEqual([expect.objectContaining({ goal_id: data.savings_goals[0].id, amount: 300_000 })]);
+  expect(data.recurring_rules).toEqual([expect.objectContaining({ note: "Kos", amount: 900_000, frequency: "monthly" })]);
   expect(data.daily_plans).toEqual([expect.objectContaining({ date: today, title: "Rencana pemilik", source: "manual" })]);
   expect(data.daily_plans[0].done_at).not.toBeNull();
   // The search index of Tanya diary-mu is derived data (PRD §7, ASK-14): not in the file, neither the word index,

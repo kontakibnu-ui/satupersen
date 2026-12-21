@@ -67,7 +67,7 @@ describe("service worker notifikasi (NOTIF-7)", () => {
     });
 
     expect(showNotification).toHaveBeenCalledTimes(2);
-    expect(showNotification).toHaveBeenLastCalledWith("Satu Persen", expect.objectContaining({ data: { path: "/today" } }));
+    expect(showNotification).toHaveBeenLastCalledWith("MyProgres", expect.objectContaining({ data: { path: "/today" } }));
   });
 
   it("alamat ke situs lain dibuang", async () => {

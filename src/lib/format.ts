@@ -11,3 +11,8 @@ export function formatPercent(value: number): string {
 export function formatRupiah(amount: number): string {
   return `Rp ${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(amount)}`;
 }
+
+/** "Rp 5.000", or "−Rp 5.000" when below zero, so a minus is never lost in a thin hyphen. */
+export function formatSignedRupiah(amount: number): string {
+  return amount < 0 ? `−${formatRupiah(-amount)}` : formatRupiah(amount);
+}

@@ -29,7 +29,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ScoreChart, type ChartPoint } from "./score-chart";
 
 export const metadata: Metadata = {
-  title: "Progres · Satu Persen",
+  title: "Progres · MyProgres",
 };
 
 const PERIODS = [

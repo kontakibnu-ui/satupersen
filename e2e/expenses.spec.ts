@@ -307,8 +307,8 @@ test("isi dari screenshot: gambar dibaca di perangkat; lewat batas token AI tida
   await page.goto("/expenses");
 
   await page.getByRole("button", { name: "Catat uang" }).click();
-  await page.getByLabel("Dari screenshot bank").setInputFiles({ name: "bukti.png", mimeType: "image/png", buffer: shot });
-  await expect(page.getByRole("heading", { name: "Isi dari screenshot" })).toBeVisible();
+  await page.getByLabel("Dari screenshot atau struk").setInputFiles({ name: "bukti.png", mimeType: "image/png", buffer: shot });
+  await expect(page.getByRole("heading", { name: "Isi dari gambar" })).toBeVisible();
 
   // The engine and the language data come from /ocr on this site, under the
   // production CSP when run against `next start`; the text it finds is real
@@ -331,7 +331,7 @@ test("isi dari screenshot: gambar tanpa tulisan dijawab jelas tanpa memanggil se
   await page.goto("/expenses");
 
   await page.getByRole("button", { name: "Catat uang" }).click();
-  await page.getByLabel("Dari screenshot bank").setInputFiles({ name: "kosong.png", mimeType: "image/png", buffer: blank });
+  await page.getByLabel("Dari screenshot atau struk").setInputFiles({ name: "kosong.png", mimeType: "image/png", buffer: blank });
   await expect(page.getByText("Tulisan di gambar ini tidak terbaca.", { exact: false })).toBeVisible({ timeout: 120_000 });
   await expect(page.getByLabel("Pilih gambar lain")).toBeAttached();
   expect(await readRows("ai_usage", `select=id&user_id=eq.${user.id}`)).toHaveLength(0);

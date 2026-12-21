@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { CopyLinkButton, JoinButton, PayoutButton } from "./affiliate-actions";
 
 export const metadata: Metadata = {
-  title: "Afiliasi · Satu Persen",
+  title: "Afiliasi · MyProgres",
 };
 
 /** At most this many commissions are listed; the balance counts them all. */

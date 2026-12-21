@@ -10,7 +10,7 @@ import { MaterialForm } from "../material-form";
 import { BookDraftForm } from "./book-draft-form";
 
 export const metadata: Metadata = {
-  title: "Materi baru · Satu Persen",
+  title: "Materi baru · MyProgres",
 };
 
 /**

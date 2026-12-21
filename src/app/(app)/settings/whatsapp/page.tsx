@@ -11,7 +11,7 @@ import { isWhatsAppConfigured } from "@/lib/whatsapp/client";
 import { WhatsAppPanel } from "./whatsapp-panel";
 
 export const metadata: Metadata = {
-  title: "WhatsApp · Satu Persen",
+  title: "WhatsApp · MyProgres",
 };
 
 /**

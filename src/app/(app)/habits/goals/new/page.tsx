@@ -12,7 +12,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { GoalForm } from "../goal-form";
 
 export const metadata: Metadata = {
-  title: "Tujuan baru · Satu Persen",
+  title: "Tujuan baru · MyProgres",
 };
 
 /**

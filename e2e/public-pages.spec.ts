@@ -154,7 +154,7 @@ test("manifest: bisa dipasang di layar utama, tanpa login, dengan ikon yang bena
   expect(response.status()).toBe(200);
 
   const manifest = await response.json();
-  expect(manifest).toMatchObject({ name: "Satu Persen", display: "standalone", lang: "id" });
+  expect(manifest).toMatchObject({ name: "MyProgres", display: "standalone", lang: "id" });
 
   const sizes = (manifest.icons as { sizes: string; purpose?: string }[]).map((icon) => `${icon.sizes}:${icon.purpose}`);
   expect(sizes).toEqual(expect.arrayContaining(["192x192:any", "512x512:any", "512x512:maskable"]));
@@ -195,7 +195,7 @@ test("SEO dan GEO: robots, sitemap, llms.txt, dan gambar bagikan terbuka tanpa l
   expect(llms.status()).toBe(200);
   expect(llms.headers()["content-type"]).toContain("text/plain");
   const llmsText = await llms.text();
-  expect(llmsText.startsWith("# Satu Persen")).toBe(true);
+  expect(llmsText.startsWith("# MyProgres")).toBe(true);
   expect(llmsText).toContain("## Tanya jawab");
 
   const share = await request.get("/opengraph-image");
@@ -208,7 +208,7 @@ test("SEO: landing punya canonical, Open Graph, dan JSON-LD yang sama dengan tan
 
   // The home page itself, absolute (Next.js writes it without a trailing slash).
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https?:\/\/[^/]+\/?$/);
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Satu Persen/);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /MyProgres/);
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /opengraph-image/);
 
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();

@@ -9,7 +9,7 @@ import { GoalList } from "./goal-list";
 import { HabitManager } from "./habit-manager";
 
 export const metadata: Metadata = {
-  title: "Tujuan & Kebiasaan · Satu Persen",
+  title: "Tujuan & Kebiasaan · MyProgres",
 };
 
 /**

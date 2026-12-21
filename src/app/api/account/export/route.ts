@@ -21,8 +21,38 @@ const TABLES = [
   { key: "entries", table: "entries", columns: "date, content, mood, energy, updated_at", order: "date" },
   { key: "habits", table: "habits", columns: "id, name, identity, goal_id, archived_at, created_at", order: "created_at" },
   { key: "habit_logs", table: "habit_logs", columns: "habit_id, date", order: "date" },
-  { key: "expenses", table: "expenses", columns: "date, type, amount, category, note, created_at", order: "date" },
+  { key: "expenses", table: "expenses", columns: "date, type, amount, category, note, wallet_id, recurring_id, created_at", order: "date" },
   { key: "budgets", table: "budgets", columns: "month, amount", order: "month" },
+  // Dompet, kategori sendiri, budget per kategori, target tabungan, and transaksi
+  // rutin (EXP-12 to EXP-16). Ids are kept so entries can be matched to them; an
+  // own category is written as "custom:" and its id in `expenses.category`.
+  { key: "wallets", table: "wallets", columns: "id, name, opening_balance, archived_at, created_at", order: "created_at" },
+  {
+    key: "wallet_transfers",
+    table: "wallet_transfers",
+    columns: "from_wallet, to_wallet, amount, date, created_at",
+    order: "created_at",
+  },
+  {
+    key: "money_categories",
+    table: "money_categories",
+    columns: "id, type, name, archived_at, created_at",
+    order: "created_at",
+  },
+  { key: "category_budgets", table: "category_budgets", columns: "category, month, amount", order: "month" },
+  {
+    key: "savings_goals",
+    table: "savings_goals",
+    columns: "id, name, target_amount, target_date, archived_at, created_at",
+    order: "created_at",
+  },
+  { key: "savings_moves", table: "savings_moves", columns: "goal_id, date, amount, created_at", order: "created_at" },
+  {
+    key: "recurring_rules",
+    table: "recurring_rules",
+    columns: "id, type, amount, category, note, wallet_id, frequency, next_date, ends_on, paused_at, created_at",
+    order: "created_at",
+  },
   // Analisa uang (EXP-10): the stored reading of each month.
   {
     key: "money_analyses",
@@ -117,6 +147,9 @@ const TABLES = [
   { key: "affiliate", table: "affiliates", columns: "code, status, created_at", order: "created_at" },
 ] as const;
 
+/** Tables where many rows share the first sort column, so pages of them need a second one to stay stable. */
+const SECOND_ORDER: Record<string, string> = { habit_logs: "habit_id", category_budgets: "category" };
+
 /** The commissions of the user's own code, without who paid and without the provider's reference (AFF-8). */
 async function affiliateCommissions(admin: ReturnType<typeof createSupabaseAdminClient>, userId: string) {
   const { data: affiliate, error } = await admin.from("affiliates").select("id").eq("user_id", userId).maybeSingle();
@@ -198,7 +231,7 @@ export async function GET() {
               .select(columns)
               .eq("user_id", userId)
               .order(order, { ascending: true })
-              .order(table === "habit_logs" ? "habit_id" : order, { ascending: true })
+              .order(SECOND_ORDER[table] ?? order, { ascending: true })
               .range(from, to) as never,
           `Data ${table} tidak bisa dibaca`,
         ),
@@ -207,7 +240,7 @@ export async function GET() {
 
     const body = {
       exported_at: new Date().toISOString(),
-      note: "Semua data Satu Persen milikmu. Analisa dan skor dibuat oleh AI dari tulisanmu.",
+      note: "Semua data MyProgres milikmu. Analisa dan skor dibuat oleh AI dari tulisanmu.",
       profile,
       whatsapp,
       subscriptions,
@@ -219,7 +252,7 @@ export async function GET() {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="satupersen-data-${todayKey(context.timeZone)}.json"`,
+        "Content-Disposition": `attachment; filename="myprogres-data-${todayKey(context.timeZone)}.json"`,
         "Cache-Control": "no-store",
       },
     });

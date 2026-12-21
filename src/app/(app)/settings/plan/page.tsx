@@ -12,7 +12,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PackagePicker } from "@/components/package-picker";
 
 export const metadata: Metadata = {
-  title: "Paket · Satu Persen",
+  title: "Paket · MyProgres",
 };
 
 
@@ -34,7 +34,9 @@ const PREMIUM_EXTRAS: string[] = [
   `Pemeriksaan AI di Belajar ${PREMIUM.studyChecks.perDay} kali sehari`,
   `Dari e-statement ${PREMIUM.statementsPerMonth} berkas sebulan`,
   `Analisa uang ${PREMIUM.moneyAnalysesPerMonth} kali sebulan`,
-  "Budget bulanan",
+  "Budget bulanan dan budget tiap kategori",
+  "Kategori uang buatanmu sendiri",
+  "Dompet, target tabungan, dan transaksi rutin tanpa batas jumlah",
   `Grafik sampai ${PREMIUM.chartDays} hari`,
   "Laporan mingguan lengkap dan laporan bulanan",
 ];

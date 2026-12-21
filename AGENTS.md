@@ -1,6 +1,6 @@
 # AGENTS.md — aturan kerja dan keputusan terkunci untuk AI
 
-Kamu AI coding agent yang membangun **Satu Persen** (kode dan domain memakai `satupersen`). Baca file ini sampai habis sebelum menyentuh kode. Urutan baca: `AGENTS.md` → `PRD.md` → `TASKS.md`. Untuk tugas UI apa pun, baca juga `DESIGN.md` dan ikuti sebagai keputusan terkunci.
+Kamu AI coding agent yang membangun **MyProgres**, singkatannya **MPG** (nama produk diganti user 2026-12-20; penanda internal di kode tetap `satupersen`, lihat §7). Baca file ini sampai habis sebelum menyentuh kode. Urutan baca: `AGENTS.md` → `PRD.md` → `TASKS.md`. Untuk tugas UI apa pun, baca juga `DESIGN.md` dan ikuti sebagai keputusan terkunci.
 
 Pemilik produk bekerja dengan vibe coding dan tidak mau menjelaskan ulang konteks. Jangan bertanya hal yang sudah dijawab di file-file ini.
 
@@ -92,10 +92,13 @@ src/lib/dates.ts
 src/lib/entries.ts         aturan entri yang dipakai klien dan server (mis. batas karakter)
 src/lib/zod.ts             zod untuk kode yang jalan di browser (jitless, supaya CSP tanpa eval tidak mencatat pelanggaran); modul browser mengimpor z dari sini
 src/lib/receipt.ts         Isi dari screenshot (EXP-7): penyamaran angka panjang dan pengaman hasil bacaan AI
+src/lib/photo-text.ts      Isi dari screenshot atau struk (EXP-7): gambar dibersihkan jadi kertas putih dan tinta gelap sebelum OCR (fungsi murni, dites)
 src/lib/statement.ts       Dari e-statement (EXP-9): baris dari PDF, penyamaran, pemotongan per bagian, pemeriksaan transaksi (fungsi murni, dites)
 src/lib/money-analysis.ts  Analisa uang (EXP-10): angka grafik laju dan kategori, masukan AI (fungsi murni, dites)
 src/lib/debts.ts           Hutang & piutang (EXP-11): sisa, lunas, kalimat jatuh tempo, aturan isian (fungsi murni, dites)
 src/lib/debts-data.ts      Hutang & piutang: pembaca data untuk layar
+src/lib/money-tools.ts     Dompet, kategori sendiri, budget per kategori, target tabungan, transaksi rutin (EXP-12 sampai EXP-16): aturan isian, angka, dan kalimat layar (fungsi murni, dites)
+src/lib/money-tools-data.ts  alat uang: pembaca data untuk layar
 src/lib/plans.ts           Rencana hari ini (PLAN): aturan isian, tawaran dari kemarin, kalimat hitungan (fungsi murni, dites)
 src/lib/plans-data.ts      Rencana hari ini: pembaca data untuk layar dan analisa harian
 vendor/sheetjs/            salinan SheetJS 0.20.3 dari CDN resmi SheetJS untuk membaca Excel di browser (lihat README; npm 12 menolak paket dari URL); bukan paket npm
@@ -174,7 +177,9 @@ Folder dibuat hanya saat ada isinya yang sudah jalan. Jangan membuat halaman kos
 | Library kecil setara yang sudah dipakai | Fitur di luar PRD, mengganti keputusan terkunci |
 | Urutan sub-tugas dalam satu tugas | Dependency besar baru |
 
-**Sudah diputuskan user (2026-10-28):** nama Satu Persen, keluarga model DeepSeek, usia minimum 18 tahun, batas balasan AI WhatsApp free 1 per hari.
+**Sudah diputuskan user (2026-10-28):** nama Satu Persen (diganti 2026-12-20, lihat di bawah), keluarga model DeepSeek, usia minimum 18 tahun, batas balasan AI WhatsApp free 1 per hari.
+
+**Diubah user (2026-12-20):** nama produk menjadi **MyProgres**, singkatan **MPG** (menggantikan Satu Persen; "Progresku" hanya draf dan tidak dipakai). Ikon aplikasi **E3 "M yang naik"** di kertas bergaris (DESIGN.md §6). Yang berganti: semua teks yang dilihat user, judul halaman, notifikasi, pesan WhatsApp, nama aplikasi di prompt AI, nama file ekspor data. Yang sengaja **tidak** berganti: nama paket `satupersen`, cookie `satupersen-theme`, kunci penyimpanan browser (`satupersen-entry-draft`, `satupersen-reader-*`), nama cache `satupersen-books-*` (mengubahnya menghapus draf tulisan, tema, dan salinan buku di perangkat user), riwayat migrasi, email kontak proyek di `/privacy` dan `/terms`, dan frasa konsep "Satu persen itu kecil" di landing. Domain tetap keputusan terbuka.
 
 **Diubah atau diputuskan user (2026-11-01):** pernyataan usia 18+ dihapus (risiko UU PDP data anak tetap dicatat di PRD §7); login email + password menggantikan magic link; harga paket premium 1/3/6/12 bulan dan batas token AI bulanan yang lunak ada di `src/config/plans.ts` (PRD §8); tanpa trial; gateway pembayaran ditunda; landing dirombak (DESIGN.md §10, §12).
 

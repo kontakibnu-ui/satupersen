@@ -377,7 +377,10 @@ test("Hari Ini menulis: tulisan di layar pertama, pemantik bisa diganti, bar men
   const moodBox = await page.getByRole("radiogroup", { name: "Mood" }).boundingBox();
   expect(editorBox && moodBox, "editor and mood are laid out").toBeTruthy();
   expect(editorBox!.y, "editor before mood").toBeLessThan(moodBox!.y);
-  expect(editorBox!.y, "editor starts on the first screen").toBeLessThan(640 - 120);
+  // The cue of the day (src/lib/writing-cues.ts) is one or two lines at 360 px, and the plan card
+  // above it is 128 px, so the editor starts at about 516 or 540 px. The limit leaves room for the
+  // longest cue; it was 120 px from the bottom until 2026-12-21, when a two line cue broke it.
+  expect(editorBox!.y, "editor starts on the first screen").toBeLessThan(640 - 96);
 
   // The cue describes the editor and moves on without touching the text.
   const cue = page.locator("#entry-cue");

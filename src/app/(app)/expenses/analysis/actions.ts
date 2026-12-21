@@ -11,6 +11,7 @@ import { debtTotals } from "@/lib/debts";
 import { loadDebts } from "@/lib/debts-data";
 import { loadEffectiveBudget, loadMonthExpenses } from "@/lib/money";
 import { analysisPromptInput, previousMonthOf, readThroughDay } from "@/lib/money-analysis";
+import { categoryNames, loadCustomCategories } from "@/lib/money-tools-data";
 import { rateLimitMessage, takeAiRateLimit } from "@/lib/rate-limit";
 import { getActionContext } from "@/lib/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -82,17 +83,20 @@ export async function analyzeMoney(input: { month: string }): Promise<MoneyAnaly
   let entries: Awaited<ReturnType<typeof loadMonthExpenses>>;
   let budget: number | null;
   let owed: ReturnType<typeof debtTotals>;
+  let names: ReturnType<typeof categoryNames>;
 
   try {
-    const [current, previous, effectiveBudget, openDebts] = await Promise.all([
+    const [current, previous, effectiveBudget, openDebts, custom] = await Promise.all([
       loadMonthExpenses(context.supabase, context.userId, monthStart),
       loadMonthExpenses(context.supabase, context.userId, `${previousMonth}-01`),
       loadEffectiveBudget(context.supabase, context.userId, monthStart),
       loadDebts(context.supabase, context.userId, { openOnly: true }),
+      loadCustomCategories(context.supabase, context.userId),
     ]);
     entries = [...current, ...previous];
     budget = effectiveBudget;
     owed = debtTotals(openDebts);
+    names = categoryNames(custom);
   } catch {
     return { ok: false, message: FAILED };
   }
@@ -104,6 +108,7 @@ export async function analyzeMoney(input: { month: string }): Promise<MoneyAnaly
     month,
     today,
     budget,
+    names,
     loans: {
       lent: owed.lent.amount,
       lentCount: owed.lent.count,

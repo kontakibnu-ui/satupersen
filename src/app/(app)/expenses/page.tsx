@@ -10,15 +10,25 @@ import {
 } from "@/lib/dates";
 import { debtCardLines, debtTotals } from "@/lib/debts";
 import { hasAnyDebt, loadDebts, loadLoanLinks } from "@/lib/debts-data";
-import { compareMonths, isLoanCategory, monthsEndingAt, monthTotals } from "@/lib/expenses";
+import { categoryLabel, compareMonths, isLoanCategory, monthsEndingAt, monthTotals } from "@/lib/expenses";
 import { loadEffectiveBudget, loadMonthExpenses, loadMoneyRows } from "@/lib/money";
 import { categoryShares, topCategoryFact } from "@/lib/money-analysis";
+import { toolFacts } from "@/lib/money-tools";
+import {
+  categoryNames,
+  loadCategoryBudgets,
+  loadCustomCategories,
+  loadLastWallet,
+  loadRecurringRules,
+  loadSavingsGoals,
+  loadWallets,
+} from "@/lib/money-tools-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ExpenseBoard, type DayGroup } from "./expense-board";
 import type { MonthBar } from "./money-chart";
 
 export const metadata: Metadata = {
-  title: "Uang · Satu Persen",
+  title: "Uang · MyProgres",
 };
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
@@ -71,11 +81,28 @@ export default async function ExpensesPage({
 
   const chartMonths = monthsEndingAt(month, CHART_MONTHS);
 
-  const [expenses, budget, history, openDebts] = await Promise.all([
+  const [
+    expenses,
+    budget,
+    history,
+    openDebts,
+    wallets,
+    lastWallet,
+    customCategories,
+    savingsGoals,
+    recurringRules,
+    categoryBudgets,
+  ] = await Promise.all([
     loadMonthExpenses(supabase, userId, monthStart),
     isPremium ? loadEffectiveBudget(supabase, userId, monthStart) : Promise.resolve(null),
     loadMoneyRows(supabase, userId, `${chartMonths[0]}-01`, endOfMonthKey(monthStart)),
     loadDebts(supabase, userId, { openOnly: true }),
+    loadWallets(supabase, userId),
+    loadLastWallet(supabase, userId),
+    loadCustomCategories(supabase, userId),
+    loadSavingsGoals(supabase, userId),
+    loadRecurringRules(supabase, userId),
+    isPremium ? loadCategoryBudgets(supabase, userId, monthStart) : Promise.resolve(new Map<string, number>()),
   ]);
 
   // EXP-11: the rows Hutang & piutang wrote show the person's name and open their debt.
@@ -88,6 +115,7 @@ export default async function ExpensesPage({
     openDebts.length > 0 ? Promise.resolve(true) : hasAnyDebt(supabase, userId),
   ]);
   const owed = debtTotals(openDebts);
+  const names = categoryNames(customCategories);
 
   const totals = monthTotals(expenses, month);
   const previousMonth = chartMonths[CHART_MONTHS - 2];
@@ -129,6 +157,7 @@ export default async function ExpensesPage({
       amount: expense.amount,
       category: expense.category,
       note: expense.note,
+      walletId: expense.wallet_id,
       loan: loanLinks.get(expense.id) ?? null,
     });
     byDay.set(expense.date, group);
@@ -136,7 +165,8 @@ export default async function ExpensesPage({
 
   const nextMonth = addDays(endOfMonthKey(monthStart), 1).slice(0, 7);
   // EXP-10: the row to the Analisa screen, with one fact counted here.
-  const fact = topCategoryFact(categoryShares(expenses, month, previousMonth, 31));
+  const shares = categoryShares(expenses, month, previousMonth, 31, names);
+  const fact = topCategoryFact(shares);
   const analysis = fact
     ? {
         title: `Analisa ${formatMonthLabel(monthStart).split(" ")[0]}`,
@@ -165,6 +195,24 @@ export default async function ExpensesPage({
           lent: owed.lent.amount,
           borrowed: owed.borrowed.amount,
           hasAny: anyDebt,
+          isPremium,
+        })}
+        choices={{
+          wallets: wallets.map(({ id, name, archived }) => ({ id, name, archived })),
+          defaultWalletId: wallets.find((wallet) => wallet.id === lastWallet && !wallet.archived)?.id ?? null,
+          customCategories: isPremium ? customCategories.filter((category) => !category.archived) : [],
+          names,
+        }}
+        facts={toolFacts({
+          wallets: wallets.filter((wallet) => !wallet.archived).map((wallet) => wallet.balance),
+          savings: savingsGoals.filter((goal) => !goal.archived),
+          recurring: recurringRules
+            .filter((rule) => !rule.paused)
+            .map((rule) => ({ title: rule.note ?? categoryLabel(rule.category, rule.type, names), nextDate: rule.nextDate })),
+          budgets: [...categoryBudgets].map(([category, amount]) => ({
+            budget: amount,
+            spent: shares.find((share) => share.category === category)?.amount ?? 0,
+          })),
           isPremium,
         })}
       />

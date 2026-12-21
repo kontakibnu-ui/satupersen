@@ -8,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MaterialForm } from "../../material-form";
 
 export const metadata: Metadata = {
-  title: "Ubah bahan · Satu Persen",
+  title: "Ubah bahan · MyProgres",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

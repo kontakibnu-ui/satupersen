@@ -18,6 +18,7 @@ import { earliestEntryDate, isAllowedEntryDate, MAX_NOTE_LENGTH, parseAmount } f
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AmountField, CHOICE_CHIP_CLASS, SEGMENT_CLASS } from "../money-fields";
+import { WalletChoice, type WalletOption } from "../tool-fields";
 import { addPayment, createDebt, updateDebt } from "./actions";
 
 const DATE_RULE = "Pilih tanggal hari ini atau sebelumnya, paling jauh setahun ke belakang.";
@@ -89,7 +90,15 @@ function Status({ message }: { message?: string }) {
 }
 
 /** "Catat hutang" (DESIGN.md §18.4): who borrowed, from whom, how much, when, and whether the cash book follows. */
-export function DebtCreateForm({ today, onDone }: { today: string; onDone: () => void }) {
+export function DebtCreateForm({
+  today,
+  wallets,
+  onDone,
+}: {
+  today: string;
+  wallets: WalletOption[];
+  onDone: () => void;
+}) {
   const [direction, setDirection] = useState<DebtDirection>("lent");
   const [personName, setPersonName] = useState("");
   const [digits, setDigits] = useState("");
@@ -97,6 +106,7 @@ export function DebtCreateForm({ today, onDone }: { today: string; onDone: () =>
   const [dueDate, setDueDate] = useState("");
   const [note, setNote] = useState("");
   const [record, setRecord] = useState(true);
+  const [walletId, setWalletId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
 
@@ -123,7 +133,7 @@ export function DebtCreateForm({ today, onDone }: { today: string; onDone: () =>
       return;
     }
 
-    const input = { direction, personName, amount, date, dueDate, note, record };
+    const input = { direction, personName, amount, date, dueDate, note, record, walletId };
     const checked = debtCreateSchema.safeParse(input);
 
     if (!checked.success) {
@@ -209,6 +219,8 @@ export function DebtCreateForm({ today, onDone }: { today: string; onDone: () =>
       <NoteField value={note} onChange={setNote} />
 
       <RecordSwitch checked={record} onChange={setRecord} label={`Catat juga di ${way}`} hint={hint} />
+
+      {record ? <WalletChoice wallets={wallets} value={walletId} onChange={setWalletId} /> : null}
 
       <Status message={message} />
 
@@ -354,12 +366,23 @@ export type PayableDebt = {
  * "Catat pembayaran" (DESIGN.md §18.4). "Lunas" fills in what is left;
  * "Sebagian" empties the field. Typing another amount turns "Lunas" off.
  */
-export function PaymentForm({ debt, today, onDone }: { debt: PayableDebt; today: string; onDone: () => void }) {
+export function PaymentForm({
+  debt,
+  today,
+  wallets,
+  onDone,
+}: {
+  debt: PayableDebt;
+  today: string;
+  wallets: WalletOption[];
+  onDone: () => void;
+}) {
   const full = String(debt.remaining);
   const [digits, setDigits] = useState(full);
   const [partial, setPartial] = useState(false);
   const [date, setDate] = useState(today);
   const [record, setRecord] = useState(true);
+  const [walletId, setWalletId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
 
@@ -400,7 +423,7 @@ export function PaymentForm({ debt, today, onDone }: { debt: PayableDebt; today:
 
     setPending(true);
     setMessage(undefined);
-    const result = await callAction(() => addPayment({ debtId: debt.id, amount, date, record }));
+    const result = await callAction(() => addPayment({ debtId: debt.id, amount, date, record, walletId }));
     setPending(false);
 
     if (result.ok) {
@@ -471,6 +494,8 @@ export function PaymentForm({ debt, today, onDone }: { debt: PayableDebt; today:
         label={`Catat juga di ${lent ? "uang masuk" : "uang keluar"}`}
         hint="Matikan kalau transfernya sudah tercatat, misalnya dari e-statement."
       />
+
+      {record ? <WalletChoice wallets={wallets} value={walletId} onChange={setWalletId} /> : null}
 
       <Status message={message} />
 

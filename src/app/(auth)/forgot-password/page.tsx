@@ -4,7 +4,7 @@ import { ForgotPasswordForm } from "./forgot-password-form";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
-  title: "Lupa password · Satu Persen",
+  title: "Lupa password · MyProgres",
 };
 
 /** One screen, one focus (DESIGN.md §2): ask for the reset link (AUTH-5). */

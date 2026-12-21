@@ -7,7 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = {
-  title: "Profil · Satu Persen",
+  title: "Profil · MyProgres",
 };
 
 /** How the user signs in, from the providers Supabase Auth puts in the session. */

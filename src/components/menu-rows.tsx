@@ -3,10 +3,10 @@ import Link from "next/link";
 import { Card, IconBadge } from "@/components/ui/card";
 
 /**
- * One group of the Akun menu (DESIGN.md §14.3 "Akun"): a short title in
- * `text-muted` above a plain card that holds the rows. Used only on this route.
+ * One group of a menu, like Akun (DESIGN.md §14.3 "Akun"): a short title in
+ * `text-muted` above a plain card that holds the rows.
  */
-export function SettingsGroup({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+export function MenuGroup({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id}>
       <h2 id={id} className="px-1 text-sm font-semibold text-text-muted">
@@ -20,14 +20,14 @@ export function SettingsGroup({ id, title, children }: { id: string; title: stri
 }
 
 /**
- * One row of an Akun group: an ink icon in a soft circle (the same seal the
+ * One row of a menu group (Akun, and the tools card of Uang, §24.1): an ink icon in a soft circle (the same seal the
  * category rows of Uang use), the title, an optional line of detail, an
  * optional value at the right, and a chevron when the row opens another
  * screen. The whole row is the target, at least 60 px tall. `download` makes
  * it a plain link that downloads instead of navigating; `children` sits under
  * the detail (the quota meter of Paket).
  */
-export function SettingsRow({
+export function MenuRow({
   href,
   icon,
   title,

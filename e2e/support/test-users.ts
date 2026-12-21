@@ -715,3 +715,23 @@ export function freshAffiliateCode(): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   return Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
 }
+
+/** Inserts one row with the service role and returns it; for tables that need nothing but their columns. */
+export async function insertRow<T>(table: string, row: Record<string, unknown>): Promise<T> {
+  const response = await fetch(`${url}/rest/v1/${table}`, {
+    method: "POST",
+    headers: { ...serviceHeaders(), Prefer: "return=representation" },
+    body: JSON.stringify(row),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Seeding ${table} failed with ${response.status}`);
+  }
+
+  return ((await response.json()) as T[])[0];
+}
+
+/** Money put into or taken out of a savings goal, through the server's database function (EXP-15). */
+export async function seedSavingsMove(user: TestUser, goalId: string, amount: number, date: string): Promise<void> {
+  await rest("rpc/add_savings_move", "POST", { p_user: user.id, p_goal: goalId, p_amount: amount, p_date: date });
+}

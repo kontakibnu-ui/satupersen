@@ -10,7 +10,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { GoalForm } from "../../goal-form";
 
 export const metadata: Metadata = {
-  title: "Ubah tujuan · Satu Persen",
+  title: "Ubah tujuan · MyProgres",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

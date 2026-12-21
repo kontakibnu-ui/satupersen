@@ -1,0 +1,152 @@
+[
+  {
+    "id": "apotek-gelap",
+    "kind": "struk",
+    "text": "APOTEK SEHAT SELALU\n: Jl. Anggrek 3 Surabaya\nTgl: 17-12-2026 10:15 DP\nd PARACETAMOL 500MG\n8 2 STRIP x 5.500 11.000 $\n8 VITAMIN C 1000 :\n1 BTL x 48.000 48.000 £\nTOTAL ITEM 3 j\nTOTAL BAYAR 59.000\n8 DEBIT BCA 59.000 £\nBarang yang sudah dibeli :\n| tidak dapat dikembalikan :",
+    "expect": {
+      "type": "expense",
+      "amount": 59000,
+      "date": "2026-12-17"
+    }
+  },
+  {
+    "id": "apotek-lurus",
+    "kind": "struk",
+    "text": "APOTEK SEHAT SELALU\nJl. Anggrek 3 Surabaya\nTgl: 17-12-2026 10:15\nPARACETAMOL 500MG\n2 STRIP x 5.500 11.000\nVITAMIN C 1000\n1 BTL x 48.000 48.000\nTOTAL ITEM 3\nTOTAL BAYAR 59.000\nDEBIT BCA 59.000\nBarang yang sudah dibeli\ntidak dapat dikembalikan",
+    "expect": {
+      "type": "expense",
+      "amount": 59000,
+      "date": "2026-12-17"
+    }
+  },
+  {
+    "id": "apotek-miring",
+    "kind": "struk",
+    "text": "APOTEK SEHAT SELALU\nJl. Anggrek 3 Surabaya |\nTgl: 17-12-2026 10:15 DB\nPARACETAMOL 500MG\n2 STRIP x 5.500 11.000\nVITAMIN C 1000 :\n1 BTL x 48.000 48.000 DP\nTOTAL ITEM 3\nTOTAL BAYAR 59.000\nDEBIT BCA 59.000\nBarang yang sudah dibeli\ntidak dapat dikembalikan",
+    "expect": {
+      "type": "expense",
+      "amount": 59000,
+      "date": "2026-12-17"
+    }
+  },
+  {
+    "id": "bensin-gelap",
+    "kind": "struk",
+    "text": "SPBU 34.123.45 1\nJL. RAYA TIMUR KM 5\nd Shift: 2 No. Trans: 118273\nMI Waktu: 19/12/2026 07:21:10\n| Pulau/Pompa 3 |\ni Nama Produk PERTALITE 1\nHarga/Liter Rp. 10.000 |\nj Volume (L) 5.000\ni Total Harga Rp. 50.000 :\n#4 Operator DEDI PD\nMW casu 50.000 f\nE Terima kasih |",
+    "expect": {
+      "type": "expense",
+      "amount": 50000,
+      "date": "2026-12-19"
+    }
+  },
+  {
+    "id": "bensin-lurus",
+    "kind": "struk",
+    "text": "SPBU 34.123.45\nJL. RAYA TIMUR KM 5\nShift: 2 No. Trans: 118273\nWaktu: 19/12/2026 07:21:10\n8 Pulau/Pompa 3\nNama Produk PERTALITE\nHarga/Liter Rp. 10.000\nVolume (L) 5.000\nTotal Harga Rp. 50.000\nOperator DEDI\nCASH 50.000\nTerima kasih",
+    "expect": {
+      "type": "expense",
+      "amount": 50000,
+      "date": "2026-12-19"
+    }
+  },
+  {
+    "id": "bensin-miring",
+    "kind": "struk",
+    "text": "SPBU 34.123.45\n\nJL. RAYA TIMUR KM 5\nShift: 2 No. Trans: 118273\nWaktu: 19/12/2026 07:22:10 BP\nPulau/Pompa 3\nNama Produk PERTALITE\nHarga/Liter Rp. 10.000\nVolume (L) 5.000\nTotal Harga Rp. 50.000\nOperator DEDI\nCASH 50.000\n\nTerima kasih",
+    "expect": {
+      "type": "expense",
+      "amount": 50000,
+      "date": "2026-12-19"
+    }
+  },
+  {
+    "id": "kafe-gelap",
+    "kind": "struk",
+    "text": "| KOPI SUDUT KOTA j\nJl. Kenanga 8, Yogyakarta\n\n8 No. 0231 Kasir: Rina P\n1 20/12/2026 15:07\n\n# 2x Es Kopi Susu 44.000 j\n3 lx Roti Bakar Keju 25.000 |\n# Subtotal 69.000 3\nj Service 5$ 3.450 :\nd PB1 108 7.245 DP\n# Grand Total 719.695 j\n# ORIS 719.695 DP\n: Sampai jumpa lagi 1",
+    "expect": {
+      "type": "expense",
+      "amount": 79695,
+      "date": "2026-12-20"
+    }
+  },
+  {
+    "id": "kafe-lurus",
+    "kind": "struk",
+    "text": "KOPI SUDUT KOTA\nJl. Kenanga 8, Yogyakarta\n\nNo. 0231 Kasir: Rina\n20/12/2026 15:07\n2x Es Kopi Susu 44.000\nlx Roti Bakar Keju 25.000\nSubtotal 69.000\nService 5$ 3.450\nPB1 102 7.245\nGrand Total 19.695\nORIS 19.695\n\nSampai jumpa lagi",
+    "expect": {
+      "type": "expense",
+      "amount": 79695,
+      "date": "2026-12-20"
+    }
+  },
+  {
+    "id": "kafe-miring",
+    "kind": "struk",
+    "text": "KOPI SUDUT KOTA |\nJl. Kenanga 8, Yogyakarta 1\nNo. 0231 Kasir: Rina\n20/12/2026 15:07\n2x Es Kopi Susu 44.000\nlx Roti Bakar Keju 25.000\nSubtotal 69.000 :\nService 5$ 3.450\nPB1 103 71.245\nGrand Total 19.695\nORIS 719.695 HD\nSampai jumpa lagi |",
+    "expect": {
+      "type": "expense",
+      "amount": 79695,
+      "date": "2026-12-20"
+    }
+  },
+  {
+    "id": "minimarket-gelap",
+    "kind": "struk",
+    "text": "TOKO MAJU JAYA :\nJL. MELATI NO. 12 BANDUNG :\n: NPWP 01.234.567.8-901.000 |\n8 18.12.26-19:42 2.0.14 DP\n4d INDOMIE GORENG 5 3,100 15,500 £\nSUSU UHT 1L 1 19,900 19,900 P\n\n#4 TELUR AYAM 1 28,500 28,500\n# SABUN MANDI 2 4,750 9,500 BP\nd HARGA JUAL 73,400 DP\n\n: DISKON (3,400)\n8 TOTAL 70,000 £\nd TUNAI 100,000 £\n\n# KEMBALI 30,000\nTERIMA KASIH\n: LAYANAN KONSUMEN 1500280 i",
+    "expect": {
+      "type": "expense",
+      "amount": 70000,
+      "date": "2026-12-18"
+    }
+  },
+  {
+    "id": "minimarket-lurus",
+    "kind": "struk",
+    "text": "TOKO MAJU JAYA\n\nJL. MELATI NO. 12 BANDUNG\n\nNPWP 01.234.567.8-901.000\n18.12.26-19:42 2.0.14\nINDOMIE GORENG 5 3,100 15,500\nSUSU UHT 1L 1 19,900 19,900\nTELUR AYAM 1 28,500 28,500\nSABUN MANDI 2 4,750 9,500\nHARGA JUAL 713,400\n| DISKON (3,400)\nTOTAL 70,000\nTUNAI 100,000\nKEMBALI 30,000\n\nTERIMA KASIH\nLAYANAN KONSUMEN 1500280",
+    "expect": {
+      "type": "expense",
+      "amount": 70000,
+      "date": "2026-12-18"
+    }
+  },
+  {
+    "id": "minimarket-miring",
+    "kind": "struk",
+    "text": "TOKO MAJU JAYA\nJL. MELATI NO. 12 BANDUNG\nNPWP 01.234.567.8-901.000\n18.12.26-19:42 2.0.14\nINDOMIE GORENG 5 3,100 15,500 HD\nSUSU UHT 1L 1 19,900 19,900 BH\nTELUR AYAM 1 28,500 28,500 BH\nSABUN MANDI 2 4,750 9,500\nHARGA JUAL 713,400\nDISKON (3,400) |\nTOTAL 70,000\nTUNAI 100,000 BP\nKEMBALI 30,000\nTERIMA KASIH |\nLAYANAN KONSUMEN 1500280 |",
+    "expect": {
+      "type": "expense",
+      "amount": 70000,
+      "date": "2026-12-18"
+    }
+  },
+  {
+    "id": "berwarna",
+    "kind": "screenshot",
+    "text": "Transfer Berhasil\nDa\nPenerima BUDI SANTOSO\nBank BANK CONTOH\nNominal Rp50.000\nBiaya Admin Rp2.500\nTotal Rp52.500\nTanggal 15 Des 2026 14:02\nNo. Referensi 20261215140200123\nmma. ED",
+    "expect": {
+      "type": "expense",
+      "amount": 52500,
+      "date": "2026-12-15"
+    }
+  },
+  {
+    "id": "gelap",
+    "kind": "screenshot",
+    "text": "Transfer Berhasil\nMA\nBUDI SANTOSO\nBank! BANK CONTOH\n“Nominal Rp50.000\nBiaya Admin Rp2.500\nTotal Rp52.500\nTanggal 15 Des 2026 14:02\n20261215140200123",
+    "expect": {
+      "type": "expense",
+      "amount": 52500,
+      "date": "2026-12-15"
+    }
+  },
+  {
+    "id": "terang",
+    "kind": "screenshot",
+    "text": "Transfer Berhasil\nPenerima BUDI SANTOSO\nBank BANK CONTOH\nNominal Rp50.000\nBiaya Admin Rp2.500\nTotal Rp52.500\nTanggal 15 Des 2026 14:02\nNo. Referensi 20261215140200123\nBagikan",
+    "expect": {
+      "type": "expense",
+      "amount": 52500,
+      "date": "2026-12-15"
+    }
+  }
+]

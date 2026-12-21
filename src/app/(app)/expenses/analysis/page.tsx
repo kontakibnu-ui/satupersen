@@ -18,13 +18,14 @@ import {
   spendingPace,
   spentThrough,
 } from "@/lib/money-analysis";
+import { categoryNames, loadCustomCategories } from "@/lib/money-tools-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { AnalyzeButton } from "./analyze-button";
 import { PaceChart } from "./pace-chart";
 
 export const metadata: Metadata = {
-  title: "Analisa uang · Satu Persen",
+  title: "Analisa uang · MyProgres",
 };
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
@@ -84,7 +85,7 @@ export default async function MoneyAnalysisPage({
   const previousMonth = previousMonthOf(month);
   const isPremium = profile?.plan === "premium";
 
-  const [current, previous, stored] = await Promise.all([
+  const [current, previous, stored, custom] = await Promise.all([
     loadMonthExpenses(supabase, userId, monthStart),
     loadMonthExpenses(supabase, userId, `${previousMonth}-01`),
     supabase
@@ -93,6 +94,7 @@ export default async function MoneyAnalysisPage({
       .eq("user_id", userId)
       .eq("month", monthStart)
       .maybeSingle(),
+    loadCustomCategories(supabase, userId),
   ]);
 
   if (stored.error) {
@@ -104,7 +106,7 @@ export default async function MoneyAnalysisPage({
   const throughDay = readThroughDay(month, today);
   const spent = spentThrough(entries, month, throughDay);
   const previousSpent = spentThrough(entries, previousMonth, throughDay);
-  const shares = categoryShares(entries, month, previousMonth, throughDay);
+  const shares = categoryShares(entries, month, previousMonth, throughDay, categoryNames(custom));
   const monthLabel = formatMonthLabel(monthStart);
   const monthName = monthLabel.split(" ")[0];
   const previousName = formatMonthLabel(`${previousMonth}-01`).split(" ")[0];

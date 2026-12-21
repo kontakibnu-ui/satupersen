@@ -18,7 +18,7 @@ export function AmountField({
 }: {
   value: string;
   onChange: (digits: string) => void;
-  label: string;
+  label: React.ReactNode;
   /** A short line under the field, read with it by screen readers. */
   hint?: string;
   /** Whether the sheet puts focus here when it opens; off where another field comes first. */

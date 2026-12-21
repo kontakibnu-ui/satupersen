@@ -9,6 +9,7 @@ import { Card, IconBadge } from "@/components/ui/card";
 import { Sheet } from "@/components/ui/sheet";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { WalletOption } from "../tool-fields";
 import { DebtCreateForm } from "./debt-forms";
 
 export type DebtListRow = { id: string; personName: string; line: string; amount: number };
@@ -39,12 +40,14 @@ function DebtRow({ row, strong }: { row: DebtListRow; strong: boolean }) {
 export function DebtBoard({
   canCreate,
   today,
+  wallets,
   lent,
   borrowed,
   settled,
 }: {
   canCreate: boolean;
   today: string;
+  wallets: WalletOption[];
   lent: DebtListRow[];
   borrowed: DebtListRow[];
   settled: DebtListRow[];
@@ -60,7 +63,7 @@ export function DebtBoard({
 
   const sheet = (
     <Sheet open={creating} onClose={() => setCreating(false)} title="Catat hutang">
-      <DebtCreateForm today={today} onDone={() => setCreating(false)} />
+      <DebtCreateForm today={today} wallets={wallets} onDone={() => setCreating(false)} />
     </Sheet>
   );
 

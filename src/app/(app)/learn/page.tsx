@@ -15,7 +15,7 @@ import { ReviewDeck } from "./review-deck";
 import { StepDots } from "./step-dots";
 
 export const metadata: Metadata = {
-  title: "Belajar · Satu Persen",
+  title: "Belajar · MyProgres",
 };
 
 type MaterialRow = { id: string; title: string; status: "draft" | "active" };

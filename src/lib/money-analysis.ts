@@ -1,6 +1,6 @@
 import type { MoneyAnalysisPromptInput } from "@/lib/ai/prompts";
 import { endOfMonthKey, formatMonthLabel } from "@/lib/dates";
-import { categoryLabel, monthsEndingAt, type EntryType } from "@/lib/expenses";
+import { categoryLabel, monthsEndingAt, type CategoryNames, type EntryType } from "@/lib/expenses";
 import { redactLongNumbers } from "@/lib/receipt";
 
 /**
@@ -120,13 +120,15 @@ export type CategoryShare = {
 /**
  * Money out per category (the "Ke mana uangmu pergi" rows), biggest first, with
  * the same category over the same days of the month before. Both months count
- * up to `upToDay`, like the totals beside them.
+ * up to `upToDay`, like the totals beside them. `names` are the user's own
+ * categories (EXP-13).
  */
 export function categoryShares(
   entries: readonly AnalysisEntry[],
   month: string,
   previousMonth: string,
   upToDay: number,
+  names: CategoryNames = {},
 ): CategoryShare[] {
   const current = new Map<string, number>();
   const previous = new Map<string, number>();
@@ -152,7 +154,7 @@ export function categoryShares(
   return [...current.entries()]
     .map(([category, amount]) => ({
       category,
-      label: categoryLabel(category, "expense"),
+      label: categoryLabel(category, "expense", names),
       amount,
       share: total > 0 ? amount / total : 0,
       previous: previous.get(category) ?? 0,
@@ -254,8 +256,10 @@ export function analysisPromptInput(input: {
   budget: number | null;
   /** Open debts today (EXP-11), totals only; null or zero both ways reads as none. */
   loans?: MoneyAnalysisPromptInput["loans"];
+  /** The user's own categories (EXP-13). */
+  names?: CategoryNames;
 }): MoneyAnalysisPromptInput {
-  const { entries, month, today, budget } = input;
+  const { entries, month, today, budget, names = {} } = input;
   const loans = input.loans && (input.loans.lentCount > 0 || input.loans.borrowedCount > 0) ? input.loans : null;
   const previousMonth = previousMonthOf(month);
   const throughDay = readThroughDay(month, today);
@@ -268,7 +272,7 @@ export function analysisPromptInput(input: {
     .map((entry) => ({
       date: entry.date,
       type: entry.type,
-      category: categoryLabel(entry.category, entry.type),
+      category: categoryLabel(entry.category, entry.type, names),
       amount: entry.amount,
       note: analysisNote(entry.note),
     }));
@@ -282,7 +286,7 @@ export function analysisPromptInput(input: {
     expense,
     previousIncome: earnedThrough(entries, previousMonth, throughDay),
     previousExpense: spentThrough(entries, previousMonth, throughDay),
-    categories: categoryShares(entries, month, previousMonth, throughDay).map((share) => ({
+    categories: categoryShares(entries, month, previousMonth, throughDay, names).map((share) => ({
       label: share.label,
       amount: share.amount,
       percent: percentOf(share.share),

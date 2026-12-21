@@ -19,7 +19,7 @@ import { LearnSteps } from "./learn-steps";
 import { ReviewSession } from "./review-session";
 
 export const metadata: Metadata = {
-  title: "Materi · Satu Persen",
+  title: "Materi · MyProgres",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

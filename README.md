@@ -1,4 +1,4 @@
-# Satu Persen
+# MyProgres
 
 Web app life tracker: diary harian, ringkasan dan skor dari AI, kebiasaan, mood, pengeluaran, dan curhat lewat WhatsApp.
 

@@ -65,7 +65,7 @@ test("daftar: halamannya sendiri, dan password pendek ditolak sebelum dikirim", 
   await page.getByRole("link", { name: "Belum punya akun? Daftar" }).click();
 
   await expect(page).toHaveURL(/\/login\?mode=daftar/);
-  await expect(page.getByRole("heading", { name: "Buat akun Satu Persen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Buat akun MyProgres" })).toBeVisible();
 
   await page.getByLabel("Alamat email").fill("nama@example.com");
   await page.getByLabel("Password").fill("pendek");
@@ -73,7 +73,7 @@ test("daftar: halamannya sendiri, dan password pendek ditolak sebelum dikirim", 
   await expect(page.getByRole("status")).toHaveText("Password minimal 8 karakter.");
 
   await page.getByRole("link", { name: "Sudah punya akun? Masuk" }).click();
-  await expect(page.getByRole("heading", { name: "Masuk ke Satu Persen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Masuk ke MyProgres" })).toBeVisible();
 });
 
 test("AUTH-2: /settings mengarahkan ke /login saat belum masuk", async ({ page }) => {

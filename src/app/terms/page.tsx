@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage, type LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
-  title: "Syarat layanan · Satu Persen",
+  title: "Syarat layanan · MyProgres",
   alternates: { canonical: "/terms" },
 };
 
@@ -16,7 +16,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: "Tentang layanan",
     paragraphs: [
-      "Satu Persen adalah aplikasi untuk menulis diary singkat, mencatat kebiasaan, mood, dan pengeluaran, lalu mendapat ringkasan, skor, dan laporan yang dibuat dengan bantuan AI. [Nama pengelola: menunggu keputusan pengelola.]",
+      "MyProgres adalah aplikasi untuk menulis diary singkat, mencatat kebiasaan, mood, dan pengeluaran, lalu mendapat ringkasan, skor, dan laporan yang dibuat dengan bantuan AI. [Nama pengelola: menunggu keputusan pengelola.]",
     ],
   },
   {

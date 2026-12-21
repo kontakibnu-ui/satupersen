@@ -99,7 +99,7 @@ describe("gaya yang disuntikkan ke buku (READ-5)", () => {
     expect(css).not.toContain("font-family");
   });
 
-  it("DOCX dan TXT memakai Lora dan warna kertas Satu Persen di mode siang", () => {
+  it("DOCX dan TXT memakai Lora dan warna kertas MyProgres di mode siang", () => {
     const css = readerStyles({ format: "txt", dark: false, sizePercent: 100, colors });
     expect(css).toContain('font-family: "Lora"');
     expect(css).toContain(`background: ${colors.background};`);

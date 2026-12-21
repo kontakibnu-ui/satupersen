@@ -1,6 +1,7 @@
 import { daysBetween, formatDayLabel, formatDayMonth, formatMonthLabel, formatShortDayMonth, isDateKey } from "@/lib/dates";
 import { MAX_AMOUNT, MAX_NOTE_LENGTH, type EntryType, type LoanCategory } from "@/lib/expenses";
 import { formatRupiah } from "@/lib/format";
+import { walletChoice } from "@/lib/money-tools";
 import { z } from "@/lib/zod";
 
 /**
@@ -333,6 +334,8 @@ export const debtCreateSchema = z
     dueDate: dueField,
     note: noteField,
     record: z.boolean(),
+    /** Where the money left or came in (EXP-12); only used when the cash book follows. */
+    walletId: walletChoice,
   })
   .refine((input) => input.dueDate === null || input.dueDate >= input.date, {
     message: DUE_BEFORE_DATE,
@@ -352,6 +355,7 @@ export const paymentSchema = z.object({
   amount: amountField,
   date: z.string().refine(isDateKey, "Pilih tanggalnya lagi."),
   record: z.boolean(),
+  walletId: walletChoice,
 });
 
 export type DebtCreateInput = z.input<typeof debtCreateSchema>;

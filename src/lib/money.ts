@@ -11,6 +11,7 @@ export type ExpenseRow = {
   category: string;
   note: string | null;
   type: EntryType;
+  wallet_id: string | null;
 };
 
 /** PostgREST answers at most 1000 rows per request, so a month is read in pages. */
@@ -29,7 +30,7 @@ export async function loadMonthExpenses(
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("expenses")
-      .select("id, date, amount, category, note, type")
+      .select("id, date, amount, category, note, type, wallet_id")
       .eq("user_id", userId)
       .gte("date", first)
       .lte("date", last)
